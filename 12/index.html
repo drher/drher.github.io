@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="輸入台股代號，快速查詢最近一個交易日的收盤價。">
+    <title>台股收盤價查詢</title>
+    <style>
+        :root {
+            color-scheme: light;
+            --ink: #14213d;
+            --muted: #68718a;
+            --primary: #176b87;
+            --primary-dark: #0b4f66;
+            --line: rgba(20, 33, 61, 0.12);
+            --up: #d9485f;
+            --down: #16866b;
+            --surface: rgba(255, 255, 255, 0.88);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            min-height: 100vh;
+            margin: 0;
+            color: var(--ink);
+            font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+            background:
+                radial-gradient(circle at 12% 18%, rgba(244, 162, 97, 0.4), transparent 27rem),
+                radial-gradient(circle at 88% 82%, rgba(23, 107, 135, 0.32), transparent 30rem),
+                #eef5f6;
+        }
+
+        body::before {
+            position: fixed;
+            inset: 0;
+            z-index: -1;
+            content: "";
+            opacity: 0.35;
+            background-image: linear-gradient(var(--line) 1px, transparent 1px),
+                linear-gradient(90deg, var(--line) 1px, transparent 1px);
+            background-size: 42px 42px;
+            mask-image: linear-gradient(to bottom, black, transparent 80%);
+        }
+
+        button,
+        input {
+            font: inherit;
+        }
+
+        main {
+            display: grid;
+            width: min(1040px, calc(100% - 32px));
+            min-height: 100vh;
+            margin: auto;
+            padding: 72px 0 40px;
+            align-content: center;
+        }
+
+        .hero {
+            display: grid;
+            grid-template-columns: 0.95fr 1.05fr;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.8);
+            border-radius: 30px;
+            box-shadow: 0 24px 70px rgba(20, 33, 61, 0.18);
+            background: var(--surface);
+            backdrop-filter: blur(18px);
+        }
+
+        .intro {
+            display: flex;
+            flex-direction: column;
+            min-height: 510px;
+            padding: clamp(36px, 6vw, 68px);
+            color: white;
+            background: linear-gradient(150deg, var(--primary-dark), var(--primary) 60%, #2d8a9f);
+        }
+
+        .eyebrow {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 0 0 26px;
+            color: rgba(255, 255, 255, 0.78);
+            font-size: 0.78rem;
+            font-weight: 700;
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+        }
+
+        .eyebrow::before {
+            width: 28px;
+            height: 2px;
+            content: "";
+            background: #f4a261;
+        }
+
+        h1 {
+            max-width: 9ch;
+            margin: 0;
+            font-size: clamp(2.8rem, 6vw, 5rem);
+            line-height: 1.02;
+            letter-spacing: -0.055em;
+        }
+
+        .lead {
+            max-width: 34ch;
+            margin: 28px 0 0;
+            color: rgba(255, 255, 255, 0.78);
+            line-height: 1.8;
+        }
+
+        .market-status {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-top: auto;
+            padding-top: 40px;
+            color: rgba(255, 255, 255, 0.72);
+            font-size: 0.86rem;
+        }
+
+        .status-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: #8ee3c2;
+            box-shadow: 0 0 0 5px rgba(142, 227, 194, 0.15);
+        }
+
+        .panel {
+            padding: clamp(34px, 6vw, 66px);
+        }
+
+        .panel h2 {
+            margin: 0 0 10px;
+            font-size: 1.55rem;
+        }
+
+        .panel-copy {
+            margin: 0 0 30px;
+            color: var(--muted);
+            line-height: 1.7;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 10px;
+            font-size: 0.88rem;
+            font-weight: 700;
+        }
+
+        .search {
+            display: flex;
+            gap: 10px;
+        }
+
+        input {
+            min-width: 0;
+            flex: 1;
+            height: 54px;
+            padding: 0 18px;
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            outline: none;
+            color: var(--ink);
+            background: white;
+            font-size: 1.05rem;
+            letter-spacing: 0.04em;
+        }
+
+        input:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 4px rgba(23, 107, 135, 0.12);
+        }
+
+        .submit {
+            min-width: 92px;
+            border: 0;
+            border-radius: 14px;
+            color: white;
+            background: var(--primary);
+            cursor: pointer;
+            font-weight: 700;
+        }
+
+        .submit:hover:not(:disabled) {
+            background: var(--primary-dark);
+        }
+
+        .submit:disabled {
+            cursor: wait;
+            opacity: 0.65;
+        }
+
+        .hints {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin: 14px 0 28px;
+        }
+
+        .hint {
+            padding: 7px 10px;
+            border: 1px solid var(--line);
+            border-radius: 999px;
+            color: var(--muted);
+            background: transparent;
+            cursor: pointer;
+            font-size: 0.76rem;
+            font-weight: 600;
+        }
+
+        .hint:hover {
+            border-color: rgba(23, 107, 135, 0.35);
+            color: var(--primary);
+            background: rgba(23, 107, 135, 0.06);
+        }
+
+        .result {
+            min-height: 210px;
+            padding: 26px;
+            border: 1px solid var(--line);
+            border-radius: 20px;
+            background: rgba(238, 245, 246, 0.72);
+        }
+
+        .placeholder,
+        .error {
+            display: grid;
+            min-height: 156px;
+            place-items: center;
+            color: var(--muted);
+            line-height: 1.65;
+            text-align: center;
+        }
+
+        .placeholder-icon {
+            display: block;
+            margin-bottom: 14px;
+            font-size: 2.1rem;
+        }
+
+        .result-top {
+            display: flex;
+            align-items: start;
+            justify-content: space-between;
+            gap: 20px;
+        }
+
+        .stock-name {
+            margin: 0;
+            font-size: 1.12rem;
+        }
+
+        .stock-meta {
+            margin: 5px 0 0;
+            color: var(--muted);
+            font-size: 0.8rem;
+        }
+
+        .market {
+            padding: 6px 9px;
+            border-radius: 8px;
+            color: var(--primary);
+            background: rgba(23, 107, 135, 0.1);
+            font-size: 0.72rem;
+            font-weight: 800;
+        }
+
+        .price {
+            margin: 30px 0 4px;
+            font-size: clamp(2.6rem, 6vw, 4.25rem);
+            font-weight: 800;
+            line-height: 1;
+            letter-spacing: -0.055em;
+        }
+
+        .price-unit {
+            margin-left: 8px;
+            color: var(--muted);
+            font-size: 0.9rem;
+            letter-spacing: 0;
+        }
+
+        .change {
+            font-size: 0.92rem;
+            font-weight: 700;
+        }
+
+        .up {
+            color: var(--up);
+        }
+
+        .down {
+            color: var(--down);
+        }
+
+        .flat {
+            color: var(--muted);
+        }
+
+        .date-note {
+            margin: 25px 0 0;
+            padding-top: 16px;
+            border-top: 1px solid var(--line);
+            color: var(--muted);
+            font-size: 0.78rem;
+        }
+
+        .error {
+            color: #9b3547;
+        }
+
+        .spinner {
+            width: 24px;
+            height: 24px;
+            margin: 0 auto 12px;
+            border: 3px solid rgba(23, 107, 135, 0.18);
+            border-top-color: var(--primary);
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+        }
+
+        .footer {
+            margin: 18px 4px 0;
+            color: var(--muted);
+            font-size: 0.76rem;
+            line-height: 1.7;
+            text-align: center;
+        }
+
+        .footer a {
+            color: var(--primary);
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        @media (max-width: 760px) {
+            main {
+                padding: 20px 0;
+            }
+
+            .hero {
+                grid-template-columns: 1fr;
+            }
+
+            .intro {
+                min-height: 0;
+            }
+
+            h1 {
+                max-width: none;
+                font-size: 3.3rem;
+            }
+
+            .market-status {
+                padding-top: 28px;
+            }
+        }
+
+        @media (max-width: 430px) {
+            main {
+                width: min(100% - 20px, 1040px);
+            }
+
+            .intro,
+            .panel {
+                padding: 30px 24px;
+            }
+
+            .search {
+                flex-direction: column;
+            }
+
+            .submit {
+                height: 50px;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *,
+            *::before,
+            *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+            }
+        }
+    </style>
+</head>
+<body>
+    <main>
+        <section class="hero" aria-labelledby="page-title">
+            <div class="intro">
+                <p class="eyebrow">Taiwan Market</p>
+                <h1 id="page-title">台股收盤查詢</h1>
+                <p class="lead">輸入股票代號，即刻查看上市與上櫃股票最近一個交易日的收盤價與漲跌。</p>
+                <div class="market-status">
+                    <span class="status-dot" aria-hidden="true"></span>
+                    <span id="market-status">資料來源已就緒</span>
+                </div>
+            </div>
+
+            <div class="panel">
+                <h2>查詢股票</h2>
+                <p class="panel-copy">支援台股普通股、ETF 與大多數上市櫃商品。</p>
+                <form id="stock-form">
+                    <label for="stock-code">股票代號</label>
+                    <div class="search">
+                        <input id="stock-code" name="stock-code" type="text" inputmode="text"
+                            maxlength="8" pattern="[A-Za-z0-9]+"
+                            placeholder="例如：2330" autocomplete="off" required
+                            aria-describedby="search-help">
+                        <button class="submit" id="search-button" type="submit">查詢</button>
+                    </div>
+                </form>
+
+                <div id="search-help" class="hints" aria-label="熱門股票代號">
+                    <button class="hint" type="button" data-code="2330">2330 台積電</button>
+                    <button class="hint" type="button" data-code="0050">0050 元大台灣50</button>
+                    <button class="hint" type="button" data-code="2317">2317 鴻海</button>
+                    <button class="hint" type="button" data-code="2454">2454 聯發科</button>
+                </div>
+
+                <div id="result" class="result" aria-live="polite">
+                    <div class="placeholder">
+                        <div>
+                            <span class="placeholder-icon" aria-hidden="true">↗</span>
+                            輸入代號後<br>即可顯示收盤資訊
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <p class="footer">
+            資料由 <a href="https://finmindtrade.com/" target="_blank" rel="noopener noreferrer">FinMind</a>
+            提供。價格可能延遲，僅供參考，不構成投資建議。
+        </p>
+    </main>
+
+    <script>
+        const form = document.querySelector("#stock-form");
+        const input = document.querySelector("#stock-code");
+        const button = document.querySelector("#search-button");
+        const result = document.querySelector("#result");
+        const marketStatus = document.querySelector("#market-status");
+        const hintButtons = document.querySelectorAll("[data-code]");
+        const API_ROOT = "https://api.finmindtrade.com/api/v4/data";
+        let currentController;
+
+        function taipeiDate(offsetDays = 0) {
+            const parts = new Intl.DateTimeFormat("en-CA", {
+                timeZone: "Asia/Taipei",
+                year: "numeric",
+                month: "2-digit",
+                day: "2-digit"
+            }).formatToParts(new Date());
+            const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+            const date = new Date(Date.UTC(
+                Number(values.year),
+                Number(values.month) - 1,
+                Number(values.day) + offsetDays
+            ));
+            return date.toISOString().slice(0, 10);
+        }
+
+        async function fetchDataset(dataset, stockId, startDate, signal) {
+            const params = new URLSearchParams({ dataset, data_id: stockId });
+            if (startDate) {
+                params.set("start_date", startDate);
+                params.set("end_date", taipeiDate());
+            }
+
+            const response = await fetch(`${API_ROOT}?${params}`, { signal });
+            if (!response.ok) {
+                throw new Error(`資料服務暫時無法使用（${response.status}）`);
+            }
+            const payload = await response.json();
+            if (payload.status !== 200 || !Array.isArray(payload.data)) {
+                throw new Error(payload.msg || "資料格式不正確");
+            }
+            return payload.data;
+        }
+
+        function formatNumber(value) {
+            return new Intl.NumberFormat("zh-TW", {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            }).format(Number(value));
+        }
+
+        function formatDate(value) {
+            return new Intl.DateTimeFormat("zh-TW", {
+                year: "numeric",
+                month: "long",
+                day: "numeric",
+                timeZone: "Asia/Taipei"
+            }).format(new Date(`${value}T00:00:00+08:00`));
+        }
+
+        function escapeHtml(value) {
+            const element = document.createElement("span");
+            element.textContent = String(value);
+            return element.innerHTML;
+        }
+
+        function setLoading() {
+            button.disabled = true;
+            button.textContent = "查詢中";
+            marketStatus.textContent = "正在取得市場資料";
+            result.innerHTML = `
+                <div class="placeholder">
+                    <div>
+                        <div class="spinner" aria-hidden="true"></div>
+                        正在查詢最近收盤價…
+                    </div>
+                </div>`;
+        }
+
+        function setReady() {
+            button.disabled = false;
+            button.textContent = "查詢";
+        }
+
+        function displayResult(quote, info, stockId) {
+            const spread = Number(quote.spread);
+            const direction = spread > 0 ? "up" : spread < 0 ? "down" : "flat";
+            const sign = spread > 0 ? "+" : "";
+            const stockName = info?.stock_name || stockId;
+            const marketType = info?.type === "twse" ? "上市" : "上櫃";
+            const isToday = quote.date === taipeiDate();
+
+            result.innerHTML = `
+                <div class="result-top">
+                    <div>
+                        <h3 class="stock-name">${escapeHtml(stockName)}</h3>
+                        <p class="stock-meta">${escapeHtml(stockId)}${info?.industry_category ? ` · ${escapeHtml(info.industry_category)}` : ""}</p>
+                    </div>
+                    <span class="market">${marketType}</span>
+                </div>
+                <p class="price">${formatNumber(quote.close)}<span class="price-unit">新台幣</span></p>
+                <div class="change ${direction}">較前一日 ${sign}${formatNumber(spread)}</div>
+                <p class="date-note">${isToday ? "今日" : "最近交易日"}收盤價 · ${formatDate(quote.date)}</p>`;
+            marketStatus.textContent = `已更新 ${formatDate(quote.date)}`;
+        }
+
+        function displayError(message) {
+            result.innerHTML = `<div class="error"><div><strong>查詢失敗</strong><br>${escapeHtml(message)}</div></div>`;
+            marketStatus.textContent = "請檢查代號或稍後再試";
+        }
+
+        async function searchStock(stockId) {
+            if (!/^[A-Za-z0-9]{4,8}$/.test(stockId)) {
+                displayError("請輸入 4 至 8 碼的股票代號，例如 2330。");
+                input.focus();
+                return;
+            }
+
+            currentController?.abort();
+            currentController = new AbortController();
+            const timeoutId = setTimeout(() => currentController.abort(), 15000);
+            setLoading();
+
+            try {
+                const [quotes, stockInfo] = await Promise.all([
+                    fetchDataset("TaiwanStockPrice", stockId, taipeiDate(-14), currentController.signal),
+                    fetchDataset("TaiwanStockInfo", stockId, null, currentController.signal)
+                ]);
+                const quote = quotes.at(-1);
+                if (!quote || quote.close == null) {
+                    throw new Error("找不到這支股票，或最近 14 天內沒有交易資料。");
+                }
+                displayResult(quote, stockInfo[0], stockId);
+            } catch (error) {
+                displayError(
+                    error.name === "AbortError"
+                        ? "查詢逾時，請確認網路連線後再試一次。"
+                        : error.message || "暫時無法取得股價，請稍後再試。"
+                );
+            } finally {
+                clearTimeout(timeoutId);
+                setReady();
+            }
+        }
+
+        form.addEventListener("submit", (event) => {
+            event.preventDefault();
+            const stockId = input.value.trim().toUpperCase();
+            input.value = stockId;
+            searchStock(stockId);
+        });
+
+        hintButtons.forEach((hint) => {
+            hint.addEventListener("click", () => {
+                input.value = hint.dataset.code;
+                form.requestSubmit();
+            });
+        });
+
+        input.addEventListener("input", () => {
+            input.value = input.value.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+        });
+    </script>
+</body>
+</html>
