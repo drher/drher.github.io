@@ -167,7 +167,8 @@
     .legend { display: flex; flex-wrap: wrap; gap: 12px; color: var(--muted); font-size: 0.84rem; }
     .legend span { display: flex; align-items: center; gap: 6px; }
     .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--success); }
-    .dot.booked { background: #aab3c2; }
+    .dot.booked { background: #e9939b; }
+    .dot.expired { background: #aab3c2; }
 
     .calendar { overflow-x: auto; }
     .calendar-grid {
@@ -203,6 +204,8 @@
       box-shadow: 0 8px 18px rgba(25, 42, 70, 0.1);
     }
     .slot:disabled { color: #8a94a6; background: #edf1f5; }
+    .slot.booked:disabled { background: #fde8eb; }
+    .slot.expired:disabled { color: #536274; background: #d7dfe8; }
     .slot-name { display: flex; align-items: center; gap: 7px; font-weight: 800; }
     .slot-time, .slot-state { display: block; margin-top: 4px; font-size: 0.75rem; }
     .slot-state.available { color: var(--success); font-weight: 700; }
@@ -321,7 +324,8 @@
           </div>
           <div class="legend">
             <span><i class="dot"></i>可預約</span>
-            <span><i class="dot booked"></i>已預約或過期</span>
+            <span><i class="dot booked"></i>已預約</span>
+            <span><i class="dot expired"></i>已過期</span>
           </div>
         </div>
         <div class="calendar">
@@ -444,7 +448,7 @@
     }
 
     function endpoint(action) {
-      const deployedUrl = DEPLOYED_GAS_EXEC_URL.startsWith('<?') ? '' : DEPLOYED_GAS_EXEC_URL;
+      const deployedUrl = DEPLOYED_GAS_EXEC_URL.startsWith('https://') ? DEPLOYED_GAS_EXEC_URL : '';
       const base = GAS_EXEC_URL || deployedUrl || window.location.href.split('?')[0];
       if (!base || base.startsWith('file:')) {
         throw new Error('請先將 GAS_EXEC_URL 設定為已部署的 Web App 網址。');
@@ -498,16 +502,18 @@
         slots.className = 'slots';
 
         SLOT_DEFINITIONS.forEach((slot) => {
-          const unavailable = state.booked[`${key}|${slot.id}`] || key < today;
+          const expired = key < today;
+          const booked = Boolean(state.booked[`${key}|${slot.id}`]) && !expired;
+          const unavailable = booked || expired;
           const button = document.createElement('button');
           button.type = 'button';
-          button.className = `slot ${slot.className}`.trim();
+          button.className = `slot ${slot.className} ${booked ? 'booked' : expired ? 'expired' : ''}`.trim();
           button.disabled = unavailable || state.loading;
           button.setAttribute('aria-label', `${DAY_NAMES[index]} ${slot.name}時段 ${unavailable ? '無法預約' : '可預約'}`);
           button.innerHTML =
             `<span class="slot-name"><i class="slot-indicator"></i>${slot.name}時段</span>` +
             `<span class="slot-time">${slot.time}</span>` +
-            `<span class="slot-state ${unavailable ? '' : 'available'}">${unavailable ? (key < today ? '已過期' : '已預約') : '可預約'}</span>`;
+            `<span class="slot-state ${unavailable ? '' : 'available'}">${unavailable ? (expired ? '已過期' : '已預約') : '可預約'}</span>`;
           button.addEventListener('click', () => reserve(key, slot));
           slots.appendChild(button);
         });
