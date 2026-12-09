@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="可按週切換、每日早中晚預約的線上預約系統。">
+  <title>一週預約系統</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --ink: #172033;
+      --muted: #667085;
+      --line: #dbe3ee;
+      --primary: #3867d6;
+      --primary-dark: #244aa8;
+      --success: #12805c;
+      --danger: #c43d4b;
+      --morning: #f5a623;
+      --afternoon: #2f80ed;
+      --evening: #8b5cf6;
+      --shadow: 0 18px 50px rgba(25, 42, 70, 0.12);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      color: var(--ink);
+      font: 16px/1.55 "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+      background:
+        radial-gradient(circle at 10% 10%, rgba(56, 103, 214, 0.16), transparent 30rem),
+        radial-gradient(circle at 90% 90%, rgba(18, 128, 92, 0.12), transparent 26rem),
+        var(--bg);
+    }
+
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: not-allowed; }
+
+    .page {
+      width: min(1180px, calc(100% - 28px));
+      margin: 0 auto;
+      padding: 28px 0 48px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      margin-bottom: 20px;
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      display: grid;
+      width: 46px;
+      height: 46px;
+      border-radius: 15px;
+      place-items: center;
+      color: #fff;
+      font-size: 1.4rem;
+      background: linear-gradient(145deg, var(--primary), var(--primary-dark));
+      box-shadow: 0 10px 24px rgba(56, 103, 214, 0.28);
+    }
+    h1, h2, h3, p { margin-top: 0; }
+    h1 { margin-bottom: 0; font-size: clamp(1.35rem, 4vw, 2rem); }
+
+    .card {
+      border: 1px solid rgba(219, 227, 238, 0.8);
+      border-radius: 22px;
+      background: rgba(255, 255, 255, 0.94);
+      box-shadow: var(--shadow);
+    }
+
+    .login-shell {
+      display: grid;
+      width: min(860px, 100%);
+      min-height: 470px;
+      margin: 8vh auto 0;
+      overflow: hidden;
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .login-intro {
+      display: flex;
+      flex-direction: column;
+      padding: 48px;
+      color: #fff;
+      background: linear-gradient(155deg, #213f86, #3867d6 58%, #39a0ae);
+    }
+    .login-intro h2 { margin-bottom: 18px; font-size: 2.3rem; line-height: 1.2; }
+    .login-intro p { color: rgba(255, 255, 255, 0.82); }
+    .steps { display: grid; gap: 12px; margin-top: auto; padding: 0; list-style: none; }
+    .steps li { display: flex; align-items: center; gap: 10px; }
+    .steps span {
+      display: grid;
+      width: 28px;
+      height: 28px;
+      flex: 0 0 auto;
+      border-radius: 50%;
+      place-items: center;
+      color: #23458f;
+      font-weight: 800;
+      background: #fff;
+    }
+    .login-form { padding: 48px; align-self: center; }
+    .login-form h2 { font-size: 1.6rem; }
+    .muted { color: var(--muted); }
+    .field { display: grid; gap: 7px; margin-bottom: 18px; }
+    .field label { font-size: 0.9rem; font-weight: 700; }
+    input {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 12px 13px;
+      color: var(--ink);
+      outline: none;
+      background: #fff;
+    }
+    input:focus { border-color: var(--primary); box-shadow: 0 0 0 4px rgba(56, 103, 214, 0.12); }
+
+    .button {
+      min-height: 43px;
+      border: 0;
+      border-radius: 10px;
+      padding: 10px 18px;
+      color: #fff;
+      font-weight: 750;
+      background: var(--primary);
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+    .button:hover:not(:disabled) { transform: translateY(-1px); background: var(--primary-dark); }
+    .button.secondary { border: 1px solid var(--line); color: var(--ink); background: #fff; }
+    .button.full { width: 100%; }
+    .text-button { border: 0; padding: 6px; color: var(--primary); background: transparent; }
+
+    .user-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+      padding: 14px 18px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.82);
+    }
+    .user-actions { display: flex; align-items: center; gap: 8px; }
+
+    .week-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 18px;
+      border-bottom: 1px solid var(--line);
+    }
+    .week-controls { display: flex; align-items: center; gap: 10px; }
+    .week-label { min-width: 230px; margin: 0; text-align: center; font-size: 1.05rem; }
+
+    .legend { display: flex; flex-wrap: wrap; gap: 12px; color: var(--muted); font-size: 0.84rem; }
+    .legend span { display: flex; align-items: center; gap: 6px; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--success); }
+    .dot.booked { background: #aab3c2; }
+
+    .calendar { overflow-x: auto; }
+    .calendar-grid {
+      display: grid;
+      min-width: 820px;
+      grid-template-columns: repeat(7, minmax(110px, 1fr));
+    }
+    .day {
+      min-height: 350px;
+      padding: 14px 10px 18px;
+      border-right: 1px solid var(--line);
+    }
+    .day:last-child { border-right: 0; }
+    .day.today { background: rgba(56, 103, 214, 0.045); }
+    .day-head { margin-bottom: 16px; text-align: center; }
+    .day-name { color: var(--muted); font-size: 0.82rem; }
+    .day-date { font-size: 1.25rem; font-weight: 800; }
+    .today .day-date { color: var(--primary); }
+    .slots { display: grid; gap: 10px; }
+    .slot {
+      min-height: 78px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 9px;
+      color: var(--ink);
+      text-align: left;
+      background: #fff;
+      transition: border-color 0.15s, transform 0.15s, box-shadow 0.15s;
+    }
+    .slot:not(:disabled):hover {
+      transform: translateY(-2px);
+      border-color: var(--primary);
+      box-shadow: 0 8px 18px rgba(25, 42, 70, 0.1);
+    }
+    .slot:disabled { color: #8a94a6; background: #edf1f5; }
+    .slot-name { display: flex; align-items: center; gap: 7px; font-weight: 800; }
+    .slot-time, .slot-state { display: block; margin-top: 4px; font-size: 0.75rem; }
+    .slot-state.available { color: var(--success); font-weight: 700; }
+    .slot-indicator { width: 7px; height: 22px; border-radius: 5px; background: var(--morning); }
+    .slot.indicator-afternoon .slot-indicator { background: var(--afternoon); }
+    .slot.indicator-evening .slot-indicator { background: var(--evening); }
+
+    .notice {
+      display: none;
+      margin: 16px 0 0;
+      border-radius: 12px;
+      padding: 12px 14px;
+      color: #694000;
+      background: #fff4d7;
+    }
+    .notice.show { display: block; }
+    .notice.error { color: #792c35; background: #fde8eb; }
+    .notice.success { color: #0c5c43; background: #e2f6ee; }
+
+    .admin-panel { display: grid; gap: 18px; margin-top: 18px; padding: 20px; }
+    .admin-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .admin-grid { display: grid; gap: 16px; grid-template-columns: repeat(3, 1fr); }
+    .stat {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 16px;
+      background: #f8fafc;
+    }
+    .stat strong { display: block; margin-top: 6px; font-size: 1.8rem; }
+    .chart-card { border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+    .bar-row { display: grid; align-items: center; gap: 10px; margin: 10px 0; grid-template-columns: 58px 1fr 26px; }
+    .bar-track { overflow: hidden; height: 13px; border-radius: 999px; background: #e9edf3; }
+    .bar-fill { width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--primary), #39a0ae); }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border-bottom: 1px solid var(--line); padding: 10px; text-align: left; white-space: nowrap; }
+    th { color: var(--muted); font-size: 0.82rem; background: #f8fafc; }
+
+    dialog {
+      width: min(430px, calc(100% - 32px));
+      border: 0;
+      border-radius: 18px;
+      padding: 0;
+      box-shadow: var(--shadow);
+    }
+    dialog::backdrop { background: rgba(16, 24, 40, 0.58); }
+    .dialog-body { padding: 24px; }
+    .dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }
+
+    .hidden { display: none !important; }
+
+    @media (max-width: 760px) {
+      .page { width: min(100% - 20px, 1180px); padding-top: 16px; }
+      .login-shell { margin-top: 20px; grid-template-columns: 1fr; }
+      .login-intro { padding: 30px; }
+      .login-intro h2 { font-size: 1.8rem; }
+      .steps { margin-top: 22px; }
+      .login-form { padding: 30px; }
+      .topbar { align-items: flex-start; }
+      .admin-grid { grid-template-columns: 1fr; }
+      .week-toolbar { align-items: stretch; }
+      .week-controls { justify-content: space-between; }
+      .week-label { min-width: 0; flex: 1; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo" aria-hidden="true">預</div>
+        <h1>一週預約系統</h1>
+      </div>
+      <button class="text-button" id="adminButton" type="button">管理總覽</button>
+    </header>
+
+    <section class="card login-shell" id="loginView">
+      <div class="login-intro">
+        <h2>選好時間，<br>完成預約。</h2>
+        <p>先輸入您的姓名與手機號碼，接著即可查看本週及後續每週的預約空檔。</p>
+        <ol class="steps">
+          <li><span>1</span>填寫聯絡資料</li>
+          <li><span>2</span>選擇日期與時段</li>
+          <li><span>3</span>完成預約</li>
+        </ol>
+      </div>
+      <form class="login-form" id="loginForm">
+        <h2>使用者資料</h2>
+        <p class="muted">資料僅用於管理預約與聯絡。</p>
+        <div class="field">
+          <label for="nameInput">姓名</label>
+          <input id="nameInput" name="name" maxlength="30" autocomplete="name" placeholder="請輸入姓名" required>
+        </div>
+        <div class="field">
+          <label for="phoneInput">手機號碼</label>
+          <input id="phoneInput" name="phone" inputmode="tel" maxlength="10" autocomplete="tel" pattern="09[0-9]{8}" placeholder="09xxxxxxxx" required>
+        </div>
+        <button class="button full" type="submit">進入預約畫面</button>
+      </form>
+    </section>
+
+    <section id="bookingView" class="hidden">
+      <div class="user-bar">
+        <div>您好，<strong id="userName"></strong>　<span class="muted" id="userPhone"></span></div>
+        <div class="user-actions">
+          <button class="button secondary" id="logoutButton" type="button">更換資料</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="week-toolbar">
+          <div class="week-controls">
+            <button class="button secondary" id="previousWeek" type="button">‹ 前一週</button>
+            <h2 class="week-label" id="weekLabel"></h2>
+            <button class="button secondary" id="nextWeek" type="button">下一週 ›</button>
+          </div>
+          <div class="legend">
+            <span><i class="dot"></i>可預約</span>
+            <span><i class="dot booked"></i>已預約或過期</span>
+          </div>
+        </div>
+        <div class="calendar">
+          <div class="calendar-grid" id="calendarGrid"></div>
+        </div>
+      </div>
+      <div class="notice" id="bookingNotice" role="status" aria-live="polite"></div>
+    </section>
+
+    <section class="card admin-panel hidden" id="adminView">
+      <div class="admin-heading">
+        <div>
+          <h2>管理總覽</h2>
+          <p class="muted">所有有效預約與時段統計</p>
+        </div>
+        <button class="text-button" id="closeAdminButton" type="button">關閉</button>
+      </div>
+      <div class="admin-grid">
+        <div class="stat">總預約數<strong id="totalBookings">0</strong></div>
+        <div class="stat">最熱門時段<strong id="popularSlot">—</strong></div>
+        <div class="stat">預約者數<strong id="totalUsers">0</strong></div>
+      </div>
+      <div class="chart-card">
+        <h3>各時段預約量</h3>
+        <div id="slotChart"></div>
+      </div>
+      <div class="chart-card">
+        <h3>各星期預約量</h3>
+        <div id="dayChart"></div>
+      </div>
+      <div class="chart-card">
+        <h3>預約明細</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>日期</th><th>時段</th><th>姓名</th><th>手機</th><th>通知</th></tr></thead>
+            <tbody id="bookingRows"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="adminDialog">
+    <form class="dialog-body" id="adminForm">
+      <h2>管理者登入</h2>
+      <p class="muted">請輸入部署在 GAS Script Properties 的管理密碼。</p>
+      <div class="field">
+        <label for="adminPassword">管理密碼</label>
+        <input id="adminPassword" type="password" autocomplete="current-password" required>
+      </div>
+      <div class="notice error" id="adminError" role="alert"></div>
+      <div class="dialog-actions">
+        <button class="button secondary" id="cancelAdmin" type="button">取消</button>
+        <button class="button" type="submit">登入</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    // GitHub Pages 使用時，將此值改成 GAS Web App 的 /exec 網址。
+    // 由 GAS 直接開啟本頁時，不需要修改。
+    const GAS_EXEC_URL = '';
+    const DEPLOYED_GAS_EXEC_URL = '<?= GAS_EXEC_URL ?>';
+    const SLOT_DEFINITIONS = [
+      { id: 'morning', name: '早', time: '09:00–12:00', className: '' },
+      { id: 'afternoon', name: '中', time: '13:00–17:00', className: 'indicator-afternoon' },
+      { id: 'evening', name: '晚', time: '18:00–21:00', className: 'indicator-evening' }
+    ];
+    const DAY_NAMES = ['週一', '週二', '週三', '週四', '週五', '週六', '週日'];
+
+    const state = {
+      user: readUser(),
+      weekStart: startOfWeek(new Date()),
+      booked: {},
+      loading: false
+    };
+
+    const elements = {
+      loginView: document.getElementById('loginView'),
+      bookingView: document.getElementById('bookingView'),
+      adminView: document.getElementById('adminView'),
+      calendarGrid: document.getElementById('calendarGrid'),
+      weekLabel: document.getElementById('weekLabel'),
+      bookingNotice: document.getElementById('bookingNotice'),
+      adminDialog: document.getElementById('adminDialog')
+    };
+
+    function readUser() {
+      try {
+        return JSON.parse(sessionStorage.getItem('reservationUser') || 'null');
+      } catch (error) {
+        sessionStorage.removeItem('reservationUser');
+        return null;
+      }
+    }
+
+    function saveUser(user) {
+      sessionStorage.setItem('reservationUser', JSON.stringify(user));
+      state.user = user;
+    }
+
+    function startOfWeek(date) {
+      const result = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12);
+      const offset = (result.getDay() + 6) % 7;
+      result.setDate(result.getDate() - offset);
+      return result;
+    }
+
+    function addDays(date, amount) {
+      const result = new Date(date);
+      result.setDate(result.getDate() + amount);
+      return result;
+    }
+
+    function dateKey(date) {
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const day = String(date.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    }
+
+    function endpoint(action) {
+      const deployedUrl = DEPLOYED_GAS_EXEC_URL.startsWith('<?') ? '' : DEPLOYED_GAS_EXEC_URL;
+      const base = GAS_EXEC_URL || deployedUrl || window.location.href.split('?')[0];
+      if (!base || base.startsWith('file:')) {
+        throw new Error('請先將 GAS_EXEC_URL 設定為已部署的 Web App 網址。');
+      }
+      const url = new URL(base, window.location.href);
+      if (action) url.searchParams.set('action', action);
+      return url.toString();
+    }
+
+    async function getJson(action, parameters = {}) {
+      const url = new URL(endpoint(action));
+      Object.entries(parameters).forEach(([key, value]) => url.searchParams.set(key, value));
+      const response = await fetch(url.toString());
+      const data = await response.json();
+      if (!response.ok || !data.ok) throw new Error(data.message || '伺服器發生錯誤。');
+      return data;
+    }
+
+    async function postJson(payload) {
+      const response = await fetch(endpoint(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      const data = await response.json();
+      if (!response.ok || !data.ok) throw new Error(data.message || '伺服器發生錯誤。');
+      return data;
+    }
+
+    function showBookingNotice(message, kind = '') {
+      elements.bookingNotice.textContent = message;
+      elements.bookingNotice.className = `notice show ${kind}`.trim();
+    }
+
+    function renderCalendar() {
+      const end = addDays(state.weekStart, 6);
+      elements.weekLabel.textContent =
+        `${state.weekStart.getMonth() + 1}/${state.weekStart.getDate()} – ${end.getMonth() + 1}/${end.getDate()}`;
+      elements.calendarGrid.innerHTML = '';
+      const today = dateKey(new Date());
+
+      for (let index = 0; index < 7; index += 1) {
+        const date = addDays(state.weekStart, index);
+        const key = dateKey(date);
+        const day = document.createElement('article');
+        day.className = `day${key === today ? ' today' : ''}`;
+        const head = document.createElement('div');
+        head.className = 'day-head';
+        head.innerHTML = `<div class="day-name">${DAY_NAMES[index]}</div><div class="day-date">${date.getMonth() + 1}/${date.getDate()}</div>`;
+        const slots = document.createElement('div');
+        slots.className = 'slots';
+
+        SLOT_DEFINITIONS.forEach((slot) => {
+          const unavailable = state.booked[`${key}|${slot.id}`] || key < today;
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = `slot ${slot.className}`.trim();
+          button.disabled = unavailable || state.loading;
+          button.setAttribute('aria-label', `${DAY_NAMES[index]} ${slot.name}時段 ${unavailable ? '無法預約' : '可預約'}`);
+          button.innerHTML =
+            `<span class="slot-name"><i class="slot-indicator"></i>${slot.name}時段</span>` +
+            `<span class="slot-time">${slot.time}</span>` +
+            `<span class="slot-state ${unavailable ? '' : 'available'}">${unavailable ? (key < today ? '已過期' : '已預約') : '可預約'}</span>`;
+          button.addEventListener('click', () => reserve(key, slot));
+          slots.appendChild(button);
+        });
+
+        day.append(head, slots);
+        elements.calendarGrid.appendChild(day);
+      }
+    }
+
+    async function loadAvailability() {
+      state.loading = true;
+      elements.calendarGrid.setAttribute('aria-busy', 'true');
+      renderCalendar();
+      try {
+        const data = await getJson('availability', { weekStart: dateKey(state.weekStart) });
+        state.booked = data.booked;
+        showBookingNotice('空檔已更新。');
+      } catch (error) {
+        state.booked = {};
+        showBookingNotice(error.message, 'error');
+      } finally {
+        state.loading = false;
+        elements.calendarGrid.setAttribute('aria-busy', 'false');
+        renderCalendar();
+      }
+    }
+
+    async function reserve(date, slot) {
+      const label = `${date} ${slot.name}時段（${slot.time}）`;
+      if (!confirm(`確認預約 ${label} 嗎？`)) return;
+      state.loading = true;
+      renderCalendar();
+      try {
+        const result = await postJson({
+          action: 'reserve',
+          name: state.user.name,
+          phone: state.user.phone,
+          date,
+          slot: slot.id
+        });
+        showBookingNotice(
+          result.notificationSent ? '預約完成，通知 Email 已送出。' : '預約完成，但通知 Email 暫時未送出；請聯絡管理者確認。',
+          'success'
+        );
+        await loadAvailability();
+      } catch (error) {
+        showBookingNotice(error.message, 'error');
+        await loadAvailability();
+      }
+    }
+
+    function showBookingView() {
+      document.getElementById('userName').textContent = state.user.name;
+      document.getElementById('userPhone').textContent = state.user.phone;
+      elements.loginView.classList.add('hidden');
+      elements.bookingView.classList.remove('hidden');
+      loadAvailability();
+    }
+
+    function renderChart(container, labels, values) {
+      container.innerHTML = '';
+      const maximum = Math.max(...values, 1);
+      labels.forEach((label, index) => {
+        const row = document.createElement('div');
+        row.className = 'bar-row';
+        row.innerHTML =
+          `<span>${label}</span><div class="bar-track"><div class="bar-fill" style="width:${Math.round(values[index] / maximum * 100)}%"></div></div>` +
+          `<strong>${values[index]}</strong>`;
+        container.appendChild(row);
+      });
+    }
+
+    function renderAdmin(data) {
+      const slotLabels = SLOT_DEFINITIONS.map((slot) => slot.name);
+      const slotValues = SLOT_DEFINITIONS.map((slot) => Number(data.bySlot[slot.id] || 0));
+      const popularIndex = slotValues.indexOf(Math.max(...slotValues));
+      document.getElementById('totalBookings').textContent = data.bookings.length;
+      document.getElementById('totalUsers').textContent = data.uniqueUsers;
+      document.getElementById('popularSlot').textContent = data.bookings.length ? `${slotLabels[popularIndex]}時段` : '—';
+      renderChart(document.getElementById('slotChart'), slotLabels, slotValues);
+      renderChart(
+        document.getElementById('dayChart'),
+        DAY_NAMES,
+        DAY_NAMES.map((_, index) => Number(data.byDay[index] || 0))
+      );
+
+      const rows = document.getElementById('bookingRows');
+      rows.innerHTML = '';
+      data.bookings.forEach((booking) => {
+        const slot = SLOT_DEFINITIONS.find((item) => item.id === booking.slot);
+        const row = document.createElement('tr');
+        [booking.date, slot ? slot.name + '時段' : booking.slot, booking.name, booking.phone, booking.emailStatus]
+          .forEach((value) => {
+            const cell = document.createElement('td');
+            cell.textContent = value;
+            row.appendChild(cell);
+          });
+        rows.appendChild(row);
+      });
+      if (!data.bookings.length) {
+        const row = document.createElement('tr');
+        const cell = document.createElement('td');
+        cell.colSpan = 5;
+        cell.textContent = '目前沒有預約資料。';
+        row.appendChild(cell);
+        rows.appendChild(row);
+      }
+      elements.adminView.classList.remove('hidden');
+      elements.adminView.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    document.getElementById('loginForm').addEventListener('submit', (event) => {
+      event.preventDefault();
+      const name = document.getElementById('nameInput').value.trim();
+      const phone = document.getElementById('phoneInput').value.trim();
+      if (!name || !/^09\d{8}$/.test(phone)) {
+        alert('請輸入姓名及正確的 10 碼手機號碼。');
+        return;
+      }
+      saveUser({ name, phone });
+      showBookingView();
+    });
+
+    document.getElementById('logoutButton').addEventListener('click', () => {
+      sessionStorage.removeItem('reservationUser');
+      state.user = null;
+      elements.bookingView.classList.add('hidden');
+      elements.loginView.classList.remove('hidden');
+    });
+    document.getElementById('previousWeek').addEventListener('click', () => {
+      state.weekStart = addDays(state.weekStart, -7);
+      loadAvailability();
+    });
+    document.getElementById('nextWeek').addEventListener('click', () => {
+      state.weekStart = addDays(state.weekStart, 7);
+      loadAvailability();
+    });
+    document.getElementById('adminButton').addEventListener('click', () => {
+      document.getElementById('adminError').classList.remove('show');
+      elements.adminDialog.showModal();
+    });
+    document.getElementById('cancelAdmin').addEventListener('click', () => elements.adminDialog.close());
+    document.getElementById('closeAdminButton').addEventListener('click', () => elements.adminView.classList.add('hidden'));
+    document.getElementById('adminForm').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const password = document.getElementById('adminPassword').value;
+      const errorElement = document.getElementById('adminError');
+      try {
+        const data = await postJson({ action: 'admin', key: password });
+        elements.adminDialog.close();
+        document.getElementById('adminPassword').value = '';
+        renderAdmin(data);
+      } catch (error) {
+        errorElement.textContent = error.message;
+        errorElement.classList.add('show');
+      }
+    });
+
+    if (state.user) showBookingView();
+  </script>
+</body>
+</html>
