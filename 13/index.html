@@ -217,10 +217,63 @@
       color: var(--ink);
       font: inherit;
       font-weight: 700;
+      appearance: none;
+      cursor: pointer;
+      position: relative;
     }
-    .hour-select option.booked {
-      background-color: #ff4444 !important;
-      color: #fff !important;
+    .hour-select[data-custom] {
+      padding: 8px;
+    }
+    .hour-select-wrapper {
+      position: relative;
+      width: 100%;
+      margin: 0 0 10px;
+    }
+    .hour-select-menu {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      background: white;
+      border: 1px solid var(--line);
+      border-top: none;
+      border-radius: 0 0 10px 10px;
+      max-height: 300px;
+      overflow-y: auto;
+      z-index: 10;
+      display: none;
+    }
+    .hour-select-menu.show {
+      display: block;
+    }
+    .hour-select-option {
+      padding: 10px 12px;
+      cursor: pointer;
+      border-bottom: 1px solid rgba(219, 227, 238, 0.4);
+      transition: background-color 0.15s;
+    }
+    .hour-select-option:last-child {
+      border-bottom: none;
+    }
+    .hour-select-option:hover:not(.disabled) {
+      background-color: rgba(56, 103, 214, 0.08);
+    }
+    .hour-select-option.booked {
+      background-color: #ff4444;
+      color: #fff;
+      font-weight: 700;
+      cursor: not-allowed;
+    }
+    .hour-select-option.booked:hover {
+      background-color: #ff4444;
+    }
+    .hour-select-option.disabled {
+      color: #aab3c2;
+      cursor: not-allowed;
+    }
+    .hour-select-option.selected {
+      background-color: rgba(56, 103, 214, 0.1);
+      font-weight: 700;
     }
     .reserve-slot-button {
       width: 100%;
@@ -538,40 +591,77 @@
         const slots = document.createElement('div');
         slots.className = 'slots';
         const expired = key < today;
-        const select = document.createElement('select');
-        select.className = 'hour-select';
-        select.setAttribute('aria-label', `${DAY_NAMES[index]} 預約時段`);
-        select.disabled = expired || state.loading || !state.availabilityLoaded;
-        select.innerHTML = '<option value="">請選擇時段</option>';
-
+        
+        // Create custom dropdown
+        const selectWrapper = document.createElement('div');
+        selectWrapper.className = 'hour-select-wrapper';
+        
+        const selectButton = document.createElement('button');
+        selectButton.className = 'hour-select';
+        selectButton.setAttribute('aria-label', `${DAY_NAMES[index]} 預約時段`);
+        selectButton.type = 'button';
+        selectButton.textContent = '請選擇時段';
+        selectButton.disabled = expired || state.loading || !state.availabilityLoaded;
+        
+        const selectMenu = document.createElement('div');
+        selectMenu.className = 'hour-select-menu';
+        
+        let selectedSlot = null;
+        
         SLOT_DEFINITIONS.forEach((slot) => {
           const booked = Boolean(state.booked[`${key}|${slot.id}`]);
-          const option = document.createElement('option');
-          option.value = slot.id;
-          option.textContent = `${slot.name}${booked ? '（已預約）' : ''}`;
-          option.disabled = booked || expired;
-          if (booked) option.className = 'booked';
-          select.appendChild(option);
+          const optionElement = document.createElement('div');
+          optionElement.className = 'hour-select-option';
+          if (booked) optionElement.classList.add('booked');
+          if (expired) optionElement.classList.add('disabled');
+          
+          optionElement.textContent = `${slot.name}${booked ? '（已預約）' : ''}`;
+          optionElement.dataset.value = slot.id;
+          
+          if (!booked && !expired) {
+            optionElement.addEventListener('click', () => {
+              selectedSlot = slot;
+              selectButton.textContent = slot.name;
+              selectMenu.classList.remove('show');
+              button.disabled = false;
+              selectButton.focus();
+            });
+          }
+          
+          selectMenu.appendChild(optionElement);
         });
+        
+        selectButton.addEventListener('click', (e) => {
+          e.preventDefault();
+          selectMenu.classList.toggle('show');
+        });
+        
+        // Close dropdown when clicking outside
+        document.addEventListener('click', (e) => {
+          if (!selectWrapper.contains(e.target)) {
+            selectMenu.classList.remove('show');
+          }
+        });
+        
+        selectWrapper.append(selectButton, selectMenu);
 
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'reserve-slot-button';
         button.textContent = expired ? '已過期' : '預約';
-        button.disabled = expired || state.loading || !state.availabilityLoaded || !select.value;
+        button.disabled = expired || state.loading || !state.availabilityLoaded || !selectedSlot;
         button.addEventListener('click', () => {
-          const slot = SLOT_DEFINITIONS.find((item) => item.id === select.value);
-          if (!slot) {
+          if (!selectedSlot) {
             showBookingNotice('請先選擇預約時段。', 'error');
-            select.focus();
+            selectButton.focus();
             return;
           }
-          reserve(key, slot);
+          reserve(key, selectedSlot);
         });
-        select.addEventListener('change', () => {
-          button.disabled = expired || state.loading || !state.availabilityLoaded || !select.value;
+        selectButton.addEventListener('blur', () => {
+          setTimeout(() => selectMenu.classList.remove('show'), 200);
         });
-        slots.append(select, button);
+        slots.append(selectWrapper, button);
 
         day.append(head, slots);
         elements.calendarGrid.appendChild(day);
