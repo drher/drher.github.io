@@ -121,12 +121,14 @@ function validateBooking_(payload) {
 function getAvailability_(weekStart) {
   if (!isDateKey_(weekStart)) throw httpError_('週次日期格式不正確。');
   const weekEnd = addDateKey_(weekStart, 6);
-  const values = ensureSheet_().getDataRange().getValues().slice(1);
+  const sheet = ensureSheet_();
+  const timeZone = sheet.getParent().getSpreadsheetTimeZone();
+  const values = sheet.getDataRange().getValues().slice(1);
   const booked = {};
 
   values.forEach((row) => {
-    const date = asDateKey_(row[4]);
-    const slot = String(row[5] || '');
+    const date = asSheetDateKey_(row[4], timeZone);
+    const slot = asSlot_(row[5], timeZone);
     if (date >= weekStart && date <= weekEnd && VALID_SLOTS.includes(slot)) {
       booked[`${date}|${slot}`] = true;
     }
@@ -136,10 +138,11 @@ function getAvailability_(weekStart) {
 
 function createBooking_(booking) {
   const sheet = ensureSheet_();
+  const timeZone = sheet.getParent().getSpreadsheetTimeZone();
   const values = sheet.getDataRange().getValues();
 
   for (let index = 1; index < values.length; index += 1) {
-    if (asDateKey_(values[index][4]) === booking.date && String(values[index][5]) === booking.slot) {
+    if (asSheetDateKey_(values[index][4], timeZone) === booking.date && asSlot_(values[index][5], timeZone) === booking.slot) {
       throw httpError_('這個時段剛剛已被預約，請重新選擇。');
     }
   }
@@ -197,7 +200,9 @@ function updateEmailStatus_(bookingId, status) {
 }
 
 function getAdminSummary_() {
-  const values = ensureSheet_().getDataRange().getValues().slice(1);
+  const sheet = ensureSheet_();
+  const timeZone = sheet.getParent().getSpreadsheetTimeZone();
+  const values = sheet.getDataRange().getValues().slice(1);
   const bySlot = {};
   VALID_SLOTS.forEach((slot) => { bySlot[slot] = 0; });
   const byDay = { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
@@ -205,8 +210,8 @@ function getAdminSummary_() {
   const bookings = [];
 
   values.forEach((row) => {
-    const date = asDateKey_(row[4]);
-    const slot = String(row[5] || '');
+    const date = asSheetDateKey_(row[4], timeZone);
+    const slot = asSlot_(row[5], timeZone);
     if (!date || !VALID_SLOTS.includes(slot)) return;
     const phone = stripSheetText_(row[3]);
     const dayIndex = (parseDateKey_(date).getDay() + 6) % 7;
@@ -265,6 +270,16 @@ function asDateKey_(value) {
   if (value instanceof Date) return Utilities.formatDate(value, TIME_ZONE, 'yyyy-MM-dd');
   if (typeof value === 'string' && isDateKeyRaw_(value)) return value;
   return '';
+}
+
+function asSheetDateKey_(value, timeZone) {
+  if (value instanceof Date) return Utilities.formatDate(value, timeZone, 'yyyy-MM-dd');
+  return asDateKey_(value);
+}
+
+function asSlot_(value, timeZone) {
+  if (value instanceof Date) return Utilities.formatDate(value, timeZone, 'HH:mm');
+  return String(value || '');
 }
 
 function isDateKeyRaw_(value) {
