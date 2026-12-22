@@ -17,9 +17,6 @@
       --primary-dark: #244aa8;
       --success: #12805c;
       --danger: #c43d4b;
-      --morning: #f5a623;
-      --afternoon: #2f80ed;
-      --evening: #8b5cf6;
       --shadow: 0 18px 50px rgba(25, 42, 70, 0.12);
     }
 
@@ -209,9 +206,33 @@
     .slot-name { display: flex; align-items: center; gap: 7px; font-weight: 800; }
     .slot-time, .slot-state { display: block; margin-top: 4px; font-size: 0.75rem; }
     .slot-state.available { color: var(--success); font-weight: 700; }
-    .slot-indicator { width: 7px; height: 22px; border-radius: 5px; background: var(--morning); }
-    .slot.indicator-afternoon .slot-indicator { background: var(--afternoon); }
-    .slot.indicator-evening .slot-indicator { background: var(--evening); }
+    .hour-select {
+      width: 100%;
+      min-height: 42px;
+      margin: 0 0 10px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 8px;
+      background: #fff;
+      color: var(--ink);
+      font: inherit;
+      font-weight: 700;
+    }
+    .reserve-slot-button {
+      width: 100%;
+      min-height: 42px;
+      border: 0;
+      border-radius: 10px;
+      background: var(--primary);
+      color: #fff;
+      font: inherit;
+      font-weight: 800;
+    }
+    .reserve-slot-button:disabled {
+      cursor: not-allowed;
+      background: #edf1f5;
+      color: #8a94a6;
+    }
 
     .notice {
       display: none;
@@ -390,10 +411,12 @@
     const GAS_EXEC_URL = '';
     const DEPLOYED_GAS_EXEC_URL = '<?= GAS_EXEC_URL ?>';
     const SLOT_DEFINITIONS = [
-      { id: 'morning', name: '早', time: '09:00–12:00', className: '' },
-      { id: 'afternoon', name: '中', time: '13:00–17:00', className: 'indicator-afternoon' },
-      { id: 'evening', name: '晚', time: '18:00–21:00', className: 'indicator-evening' }
-    ];
+      '09:00', '10:00', '11:00', '12:00', '13:00', '14:00',
+      '15:00', '16:00', '17:00', '18:00', '19:00', '20:00'
+    ].map((id) => ({
+      id,
+      name: `${id}–${String(Number(id.split(':')[0]) + 1).padStart(2, '0')}:00`
+    }));
     const DAY_NAMES = ['週一', '週二', '週三', '週四', '週五', '週六', '週日'];
 
     const state = {
@@ -500,23 +523,40 @@
         head.innerHTML = `<div class="day-name">${DAY_NAMES[index]}</div><div class="day-date">${date.getMonth() + 1}/${date.getDate()}</div>`;
         const slots = document.createElement('div');
         slots.className = 'slots';
+        const expired = key < today;
+        const select = document.createElement('select');
+        select.className = 'hour-select';
+        select.setAttribute('aria-label', `${DAY_NAMES[index]} 預約時段`);
+        select.disabled = expired || state.loading;
+        select.innerHTML = '<option value="">請選擇時段</option>';
 
         SLOT_DEFINITIONS.forEach((slot) => {
-          const expired = key < today;
-          const booked = Boolean(state.booked[`${key}|${slot.id}`]) && !expired;
-          const unavailable = booked || expired;
-          const button = document.createElement('button');
-          button.type = 'button';
-          button.className = `slot ${slot.className} ${booked ? 'booked' : expired ? 'expired' : ''}`.trim();
-          button.disabled = unavailable || state.loading;
-          button.setAttribute('aria-label', `${DAY_NAMES[index]} ${slot.name}時段 ${unavailable ? '無法預約' : '可預約'}`);
-          button.innerHTML =
-            `<span class="slot-name"><i class="slot-indicator"></i>${slot.name}時段</span>` +
-            `<span class="slot-time">${slot.time}</span>` +
-            `<span class="slot-state ${unavailable ? '' : 'available'}">${unavailable ? (expired ? '已過期' : '已預約') : '可預約'}</span>`;
-          button.addEventListener('click', () => reserve(key, slot));
-          slots.appendChild(button);
+          const booked = Boolean(state.booked[`${key}|${slot.id}`]);
+          const option = document.createElement('option');
+          option.value = slot.id;
+          option.textContent = `${slot.name}${booked ? '（已預約）' : ''}`;
+          option.disabled = booked || expired;
+          select.appendChild(option);
         });
+
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'reserve-slot-button';
+        button.textContent = expired ? '已過期' : '預約';
+        button.disabled = expired || state.loading || !select.value;
+        button.addEventListener('click', () => {
+          const slot = SLOT_DEFINITIONS.find((item) => item.id === select.value);
+          if (!slot) {
+            showBookingNotice('請先選擇預約時段。', 'error');
+            select.focus();
+            return;
+          }
+          reserve(key, slot);
+        });
+        select.addEventListener('change', () => {
+          button.disabled = expired || state.loading || !select.value;
+        });
+        slots.append(select, button);
 
         day.append(head, slots);
         elements.calendarGrid.appendChild(day);
@@ -542,7 +582,7 @@
     }
 
     async function reserve(date, slot) {
-      const label = `${date} ${slot.name}時段（${slot.time}）`;
+      const label = `${date} ${slot.name}`;
       if (!confirm(`確認預約 ${label} 嗎？`)) return;
       state.loading = true;
       renderCalendar();

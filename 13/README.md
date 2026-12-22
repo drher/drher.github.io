@@ -33,7 +33,7 @@ const GAS_EXEC_URL = 'https://script.google.com/macros/s/.../exec';
 點選頁面右上角的「管理總覽」，輸入 `ADMIN_PASSWORD`。總覽包含：
 
 - 總預約數、預約者數與最熱門時段
-- 各時段、各星期的圖形統計
+- 各小時時段、各星期的圖形統計
 - 姓名、手機、日期、時段及 Email 通知狀態
 
-後端以 Apps Script LockService 保護預約寫入，避免同一日期和時段被重複預約。
+每日預約時段以小時為單位（09:00–21:00），使用下拉式選單選擇；後端以 Apps Script LockService 保護預約寫入，避免同一日期和時段被重複預約。

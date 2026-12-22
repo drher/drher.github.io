@@ -2,7 +2,10 @@ const TIME_ZONE = 'Asia/Taipei';
 const NOTIFICATION_EMAIL = 'drhermail@gmail.com';
 const SPREADSHEET_PROPERTY = 'RESERVATION_SPREADSHEET_ID';
 const SHEET_NAME = '預約總表';
-const VALID_SLOTS = ['morning', 'afternoon', 'evening'];
+const VALID_SLOTS = [
+  '09:00', '10:00', '11:00', '12:00', '13:00', '14:00',
+  '15:00', '16:00', '17:00', '18:00', '19:00', '20:00'
+];
 
 function doGet(e) {
   const action = e && e.parameter && e.parameter.action;
@@ -163,17 +166,17 @@ function createBooking_(booking) {
 }
 
 function sendNotification_(record) {
-  const slotNames = { morning: '早時段 09:00–12:00', afternoon: '中時段 13:00–17:00', evening: '晚時段 18:00–21:00' };
+  const slotLabel = `${record.slot}–${addOneHour_(record.slot)}`;
   try {
     MailApp.sendEmail({
       to: NOTIFICATION_EMAIL,
-      subject: `【新預約】${record.date} ${slotNames[record.slot]}`,
+      subject: `【新預約】${record.date} ${slotLabel}`,
       body:
         `收到一筆新的預約：\n\n` +
         `姓名：${record.name}\n` +
         `手機：${record.phone}\n` +
         `日期：${record.date}\n` +
-        `時段：${slotNames[record.slot]}\n` +
+        `時段：${slotLabel}\n` +
         `預約編號：${record.id}\n` +
         `建立時間：${record.createdAt} (${TIME_ZONE})`
     });
@@ -195,7 +198,8 @@ function updateEmailStatus_(bookingId, status) {
 
 function getAdminSummary_() {
   const values = ensureSheet_().getDataRange().getValues().slice(1);
-  const bySlot = { morning: 0, afternoon: 0, evening: 0 };
+  const bySlot = {};
+  VALID_SLOTS.forEach((slot) => { bySlot[slot] = 0; });
   const byDay = { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
   const users = {};
   const bookings = [];
@@ -276,6 +280,11 @@ function addDateKey_(value, days) {
   const date = parseDateKey_(value);
   date.setDate(date.getDate() + days);
   return asDateKey_(date);
+}
+
+function addOneHour_(time) {
+  const hour = Number(String(time).split(':')[0]) + 1;
+  return `${String(hour).padStart(2, '0')}:00`;
 }
 
 function httpError_(message) {
