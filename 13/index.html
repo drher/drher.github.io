@@ -408,7 +408,7 @@
   <script>
     // GitHub Pages 使用時，將此值改成 GAS Web App 的 /exec 網址。
     // 由 GAS 直接開啟本頁時，不需要修改。
-    const GAS_EXEC_URL = '';
+    const GAS_EXEC_URL = 'https://script.google.com/macros/s/AKfycbx4ZF2mWfJk5Ouq9JLFdQOMOGGoG-oNE31AWQxNMOrOVHamNqBRiImrOPrOGVeZ6p5ulQ/exec';
     const DEPLOYED_GAS_EXEC_URL = '<?= GAS_EXEC_URL ?>';
     const SLOT_DEFINITIONS = [
       '09:00', '10:00', '11:00', '12:00', '13:00', '14:00',
@@ -473,7 +473,7 @@
     function endpoint(action) {
       const deployedUrl = DEPLOYED_GAS_EXEC_URL.startsWith('https://') ? DEPLOYED_GAS_EXEC_URL : '';
       const base = GAS_EXEC_URL || deployedUrl || window.location.href.split('?')[0];
-      if (!base || base.startsWith('file:')) {
+      if (!base || base.startsWith('file:') || !base.startsWith('https://script.google.com/')) {
         throw new Error('請先將 GAS_EXEC_URL 設定為已部署的 Web App 網址。');
       }
       const url = new URL(base, window.location.href);
@@ -481,13 +481,23 @@
       return url.toString();
     }
 
+    async function parseJsonResponse(response) {
+      const text = await response.text();
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch (error) {
+        throw new Error('無法取得預約資料：GAS 回應不是有效的 JSON，請確認 Web App 已部署為最新版本且可公開存取。');
+      }
+      if (!response.ok || !data.ok) throw new Error(data.message || '伺服器發生錯誤。');
+      return data;
+    }
+
     async function getJson(action, parameters = {}) {
       const url = new URL(endpoint(action));
       Object.entries(parameters).forEach(([key, value]) => url.searchParams.set(key, value));
       const response = await fetch(url.toString());
-      const data = await response.json();
-      if (!response.ok || !data.ok) throw new Error(data.message || '伺服器發生錯誤。');
-      return data;
+      return parseJsonResponse(response);
     }
 
     async function postJson(payload) {
@@ -496,9 +506,7 @@
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify(payload)
       });
-      const data = await response.json();
-      if (!response.ok || !data.ok) throw new Error(data.message || '伺服器發生錯誤。');
-      return data;
+      return parseJsonResponse(response);
     }
 
     function showBookingNotice(message, kind = '') {
