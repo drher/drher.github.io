@@ -164,7 +164,7 @@
     .legend { display: flex; flex-wrap: wrap; gap: 12px; color: var(--muted); font-size: 0.84rem; }
     .legend span { display: flex; align-items: center; gap: 6px; }
     .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--success); }
-    .dot.booked { background: #ff4444; }
+    .dot.booked { background: #ff4444 !important; }
     .dot.expired { background: #aab3c2; }
 
     .calendar { overflow-x: auto; }
@@ -201,7 +201,7 @@
       box-shadow: 0 8px 18px rgba(25, 42, 70, 0.1);
     }
     .slot:disabled { color: #8a94a6; background: #edf1f5; }
-    .slot.booked:disabled { background: #ff4444; color: #fff; }
+    .slot.booked:disabled { background: #ff4444 !important; color: #fff !important; }
     .slot.expired:disabled { color: #536274; background: #d7dfe8; }
     .slot-name { display: flex; align-items: center; gap: 7px; font-weight: 800; }
     .slot-time, .slot-state { display: block; margin-top: 4px; font-size: 0.75rem; }
@@ -219,8 +219,8 @@
       font-weight: 700;
     }
     .hour-select option.booked {
-      background-color: #ff4444;
-      color: #fff;
+      background-color: #ff4444 !important;
+      color: #fff !important;
     }
     .reserve-slot-button {
       width: 100%;
