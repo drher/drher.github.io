@@ -167,116 +167,78 @@
     .dot.booked { background: #ff4444 !important; }
     .dot.expired { background: #aab3c2; }
 
-    .calendar { overflow-x: auto; }
-    .calendar-grid {
-      display: grid;
-      min-width: 820px;
-      grid-template-columns: repeat(7, minmax(110px, 1fr));
-    }
-    .day {
-      min-height: 350px;
-      padding: 14px 10px 18px;
-      border-right: 1px solid var(--line);
-    }
-    .day:last-child { border-right: 0; }
-    .day.today { background: rgba(56, 103, 214, 0.045); }
-    .day-head { margin-bottom: 16px; text-align: center; }
-    .day-name { color: var(--muted); font-size: 0.82rem; }
-    .day-date { font-size: 1.25rem; font-weight: 800; }
-    .today .day-date { color: var(--primary); }
-    .slots { display: grid; gap: 10px; }
-    .slot {
-      min-height: 78px;
+    .calendar { padding: 16px; }
+    .calendar-grid { display: grid; gap: 18px; }
+    .date-list { display: grid; gap: 8px; }
+    .date-option {
+      display: flex;
+      width: 100%;
+      min-height: 56px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
       border: 1px solid var(--line);
       border-radius: 12px;
-      padding: 9px;
+      padding: 9px 14px;
       color: var(--ink);
       text-align: left;
       background: #fff;
-      transition: border-color 0.15s, transform 0.15s, box-shadow 0.15s;
     }
-    .slot:not(:disabled):hover {
-      transform: translateY(-2px);
+    .date-option:hover { border-color: var(--primary); }
+    .date-option.today .date-value { color: var(--primary); }
+    .date-option.selected {
       border-color: var(--primary);
-      box-shadow: 0 8px 18px rgba(25, 42, 70, 0.1);
+      background: rgba(56, 103, 214, 0.07);
+      box-shadow: 0 0 0 2px rgba(56, 103, 214, 0.1);
     }
-    .slot:disabled { color: #8a94a6; background: #edf1f5; }
-    .slot.booked:disabled { background: #ff4444 !important; color: #fff !important; }
-    .slot.expired:disabled { color: #536274; background: #d7dfe8; }
-    .slot-name { display: flex; align-items: center; gap: 7px; font-weight: 800; }
-    .slot-time, .slot-state { display: block; margin-top: 4px; font-size: 0.75rem; }
-    .slot-state.available { color: var(--success); font-weight: 700; }
-    .hour-select {
-      width: 100%;
-      min-height: 42px;
-      margin: 0 0 10px;
+    .date-option.expired { color: #7b8493; }
+    .date-label { display: flex; align-items: baseline; gap: 12px; }
+    .date-weekday { min-width: 3em; color: var(--muted); font-size: 0.9rem; }
+    .date-value { font-size: 1.05rem; font-weight: 800; }
+    .date-status { color: var(--muted); font-size: 0.82rem; }
+    .selected-day-panel {
+      border-top: 1px solid var(--line);
+      padding-top: 16px;
+    }
+    .selected-day-heading { margin-bottom: 12px; font-size: 1rem; }
+    .slot-grid {
+      display: grid;
+      gap: 8px;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .time-option {
+      min-height: 58px;
       border: 1px solid var(--line);
       border-radius: 10px;
       padding: 8px;
-      background: #fff;
       color: var(--ink);
+      background: #fff;
       font: inherit;
       font-weight: 700;
-      appearance: none;
-      cursor: pointer;
-      position: relative;
     }
-    .hour-select[data-custom] {
-      padding: 8px;
+    .time-option:not(:disabled):hover { border-color: var(--primary); }
+    .time-option.selected {
+      border-color: var(--primary);
+      color: var(--primary-dark);
+      background: rgba(56, 103, 214, 0.1);
     }
-    .hour-select-wrapper {
-      position: relative;
-      width: 100%;
-      margin: 0 0 10px;
-    }
-    .hour-select-menu {
-      position: absolute;
-      top: 100%;
-      left: 0;
-      right: 0;
-      background: white;
-      border: 1px solid var(--line);
-      border-top: none;
-      border-radius: 0 0 10px 10px;
-      max-height: 300px;
-      overflow-y: auto;
-      z-index: 10;
-      display: none;
-    }
-    .hour-select-menu.show {
-      display: block;
-    }
-    .hour-select-option {
-      padding: 10px 12px;
-      cursor: pointer;
-      border-bottom: 1px solid rgba(219, 227, 238, 0.4);
-      transition: background-color 0.15s;
-    }
-    .hour-select-option:last-child {
-      border-bottom: none;
-    }
-    .hour-select-option:hover:not(.disabled) {
-      background-color: rgba(56, 103, 214, 0.08);
-    }
-    .hour-select-option.booked {
-      background-color: #ff4444;
+    .time-option.booked:disabled {
+      border-color: #ff4444;
       color: #fff;
-      font-weight: 700;
-      cursor: not-allowed;
+      background: #ff4444;
     }
-    .hour-select-option.booked:hover {
-      background-color: #ff4444;
+    .time-option.expired:disabled {
+      color: #667085;
+      background: #edf1f5;
     }
-    .hour-select-option.disabled {
-      color: #aab3c2;
-      cursor: not-allowed;
+    .time-option:disabled:not(.booked):not(.expired) {
+      color: #8a94a6;
+      background: #edf1f5;
     }
-    .hour-select-option.selected {
-      background-color: rgba(56, 103, 214, 0.1);
-      font-weight: 700;
-    }
+    .date-prompt { margin: 0; color: var(--muted); }
     .reserve-slot-button {
       width: 100%;
+      margin-top: 12px;
       min-height: 42px;
       border: 0;
       border-radius: 10px;
@@ -347,6 +309,8 @@
       .week-toolbar { align-items: stretch; }
       .week-controls { justify-content: space-between; }
       .week-label { min-width: 0; flex: 1; }
+      .calendar { padding: 12px; }
+      .slot-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
   </style>
 </head>
@@ -482,7 +446,9 @@
       booked: {},
       loading: false,
       availabilityLoaded: false,
-      availabilityRequestId: 0
+      availabilityRequestId: 0,
+      selectedDate: null,
+      selectedSlot: null
     };
 
     const elements = {
@@ -579,93 +545,102 @@
         `${state.weekStart.getMonth() + 1}/${state.weekStart.getDate()} – ${end.getMonth() + 1}/${end.getDate()}`;
       elements.calendarGrid.innerHTML = '';
       const today = dateKey(new Date());
+      const dateList = document.createElement('div');
+      dateList.className = 'date-list';
+      let selectedDay = null;
+      let selectedDayIndex = -1;
 
       for (let index = 0; index < 7; index += 1) {
         const date = addDays(state.weekStart, index);
         const key = dateKey(date);
-        const day = document.createElement('article');
-        day.className = `day${key === today ? ' today' : ''}`;
-        const head = document.createElement('div');
-        head.className = 'day-head';
-        head.innerHTML = `<div class="day-name">${DAY_NAMES[index]}</div><div class="day-date">${date.getMonth() + 1}/${date.getDate()}</div>`;
-        const slots = document.createElement('div');
-        slots.className = 'slots';
         const expired = key < today;
-        
-        // Create custom dropdown
-        const selectWrapper = document.createElement('div');
-        selectWrapper.className = 'hour-select-wrapper';
-        
-        const selectButton = document.createElement('button');
-        selectButton.className = 'hour-select';
-        selectButton.setAttribute('aria-label', `${DAY_NAMES[index]} 預約時段`);
-        selectButton.type = 'button';
-        selectButton.textContent = '請選擇時段';
-        selectButton.disabled = expired || state.loading || !state.availabilityLoaded;
-        
-        const selectMenu = document.createElement('div');
-        selectMenu.className = 'hour-select-menu';
-        
-        let selectedSlot = null;
-        
-        SLOT_DEFINITIONS.forEach((slot) => {
-          const booked = Boolean(state.booked[`${key}|${slot.id}`]);
-          const optionElement = document.createElement('div');
-          optionElement.className = 'hour-select-option';
-          if (booked) optionElement.classList.add('booked');
-          if (expired) optionElement.classList.add('disabled');
-          
-          optionElement.textContent = `${slot.name}${booked ? '（已預約）' : ''}`;
-          optionElement.dataset.value = slot.id;
-          
-          if (!booked && !expired) {
-            optionElement.addEventListener('click', () => {
-              selectedSlot = slot;
-              selectButton.textContent = slot.name;
-              selectMenu.classList.remove('show');
-              button.disabled = false;
-              selectButton.focus();
-            });
-          }
-          
-          selectMenu.appendChild(optionElement);
-        });
-        
-        selectButton.addEventListener('click', (e) => {
-          e.preventDefault();
-          selectMenu.classList.toggle('show');
-        });
-        
-        // Close dropdown when clicking outside
-        document.addEventListener('click', (e) => {
-          if (!selectWrapper.contains(e.target)) {
-            selectMenu.classList.remove('show');
-          }
-        });
-        
-        selectWrapper.append(selectButton, selectMenu);
+        const dateButton = document.createElement('button');
+        dateButton.type = 'button';
+        dateButton.className = 'date-option';
+        if (key === today) dateButton.classList.add('today');
+        if (expired) dateButton.classList.add('expired');
+        if (key === state.selectedDate) {
+          dateButton.classList.add('selected');
+          selectedDay = date;
+          selectedDayIndex = index;
+        }
+        dateButton.setAttribute('aria-pressed', String(key === state.selectedDate));
 
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'reserve-slot-button';
-        button.textContent = expired ? '已過期' : '預約';
-        button.disabled = expired || state.loading || !state.availabilityLoaded || !selectedSlot;
-        button.addEventListener('click', () => {
-          if (!selectedSlot) {
-            showBookingNotice('請先選擇預約時段。', 'error');
-            selectButton.focus();
-            return;
-          }
-          reserve(key, selectedSlot);
-        });
-        selectButton.addEventListener('blur', () => {
-          setTimeout(() => selectMenu.classList.remove('show'), 200);
-        });
-        slots.append(selectWrapper, button);
+        const dateLabel = document.createElement('span');
+        dateLabel.className = 'date-label';
+        const weekday = document.createElement('span');
+        weekday.className = 'date-weekday';
+        weekday.textContent = DAY_NAMES[index];
+        const dateValue = document.createElement('span');
+        dateValue.className = 'date-value';
+        dateValue.textContent = `${date.getMonth() + 1}/${date.getDate()}`;
+        dateLabel.append(weekday, dateValue);
 
-        day.append(head, slots);
-        elements.calendarGrid.appendChild(day);
+        const dateStatus = document.createElement('span');
+        dateStatus.className = 'date-status';
+        dateStatus.textContent = expired ? '已過期' : key === today ? '今天' : '選擇日期';
+        dateButton.append(dateLabel, dateStatus);
+        dateButton.addEventListener('click', () => {
+          state.selectedDate = key;
+          state.selectedSlot = null;
+          renderCalendar();
+        });
+        dateList.appendChild(dateButton);
       }
+
+      elements.calendarGrid.appendChild(dateList);
+      const selectedDayPanel = document.createElement('section');
+      selectedDayPanel.className = 'selected-day-panel';
+      if (!selectedDay) {
+        const prompt = document.createElement('p');
+        prompt.className = 'date-prompt';
+        prompt.textContent = '請先從上方選擇預約日期，再選擇時段。';
+        selectedDayPanel.appendChild(prompt);
+      } else {
+        const selectedDateKey = dateKey(selectedDay);
+        const expired = selectedDateKey < today;
+        const heading = document.createElement('h3');
+        heading.className = 'selected-day-heading';
+        heading.textContent =
+          `${DAY_NAMES[selectedDayIndex]} ${selectedDay.getMonth() + 1}/${selectedDay.getDate()} 時段`;
+        const slotGrid = document.createElement('div');
+        slotGrid.className = 'slot-grid';
+
+        SLOT_DEFINITIONS.forEach((slot) => {
+          const booked = Boolean(state.booked[`${selectedDateKey}|${slot.id}`]);
+          const selected = state.selectedSlot === slot.id;
+          const slotButton = document.createElement('button');
+          slotButton.type = 'button';
+          slotButton.className = 'time-option';
+          if (booked) slotButton.classList.add('booked');
+          if (expired) slotButton.classList.add('expired');
+          if (selected) slotButton.classList.add('selected');
+          slotButton.textContent = booked ? `${slot.name}（已預約）` : expired ? `${slot.name}（已過期）` : slot.name;
+          slotButton.disabled = booked || expired || state.loading || !state.availabilityLoaded;
+          slotButton.setAttribute('aria-pressed', String(selected));
+          slotButton.addEventListener('click', () => {
+            state.selectedSlot = slot.id;
+            renderCalendar();
+          });
+          slotGrid.appendChild(slotButton);
+        });
+
+        const reserveButton = document.createElement('button');
+        reserveButton.type = 'button';
+        reserveButton.className = 'reserve-slot-button';
+        reserveButton.textContent = expired
+          ? '日期已過期'
+          : state.selectedSlot
+            ? `預約 ${SLOT_DEFINITIONS.find((slot) => slot.id === state.selectedSlot).name}`
+            : '請先選擇時段';
+        reserveButton.disabled = expired || state.loading || !state.availabilityLoaded || !state.selectedSlot;
+        reserveButton.addEventListener('click', () => {
+          const slot = SLOT_DEFINITIONS.find((item) => item.id === state.selectedSlot);
+          if (slot) reserve(selectedDateKey, slot);
+        });
+        selectedDayPanel.append(heading, slotGrid, reserveButton);
+      }
+      elements.calendarGrid.appendChild(selectedDayPanel);
     }
 
     async function loadAvailability() {
@@ -674,6 +649,7 @@
       state.loading = true;
       state.availabilityLoaded = false;
       state.booked = {};
+      state.selectedSlot = null;
       elements.calendarGrid.setAttribute('aria-busy', 'true');
       renderCalendar();
       try {
@@ -800,10 +776,12 @@
     });
     document.getElementById('previousWeek').addEventListener('click', () => {
       state.weekStart = addDays(state.weekStart, -7);
+      state.selectedDate = null;
       loadAvailability();
     });
     document.getElementById('nextWeek').addEventListener('click', () => {
       state.weekStart = addDays(state.weekStart, 7);
+      state.selectedDate = null;
       loadAvailability();
     });
     document.getElementById('adminButton').addEventListener('click', () => {
