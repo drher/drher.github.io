@@ -14,7 +14,7 @@ function doGet(e) {
       const template = HtmlService.createTemplateFromFile('index');
       template.GAS_EXEC_URL = ScriptApp.getService().getUrl();
       return template.evaluate()
-        .setTitle('一週預約系統')
+        .setTitle('成大南工升學輔導預約系統')
         .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
     }
 
@@ -68,7 +68,7 @@ function setupReservationSystem() {
   if (spreadsheetId) {
     spreadsheet = SpreadsheetApp.openById(spreadsheetId);
   } else {
-    spreadsheet = SpreadsheetApp.create('一週預約系統資料');
+    spreadsheet = SpreadsheetApp.create('成大南工升學輔導預約系統資料');
     PropertiesService.getScriptProperties().setProperty(SPREADSHEET_PROPERTY, spreadsheet.getId());
   }
 
@@ -93,29 +93,47 @@ function getOrCreateSheet_(spreadsheet) {
   let sheet = spreadsheet.getSheetByName(SHEET_NAME);
   if (!sheet) {
     sheet = spreadsheet.insertSheet(SHEET_NAME);
-    sheet.appendRow(['預約編號', '建立時間', '姓名', '手機', '日期', '時段', 'Email 狀態']);
+    sheet.appendRow(['預約編號', '建立時間', '聯絡人姓名', '聯絡電話', '日期', '時段', '通知狀態', '學校', '科系', 'Email']);
     sheet.setFrozenRows(1);
-    sheet.getRange(1, 1, 1, 7).setFontWeight('bold').setBackground('#e8eefc');
-    sheet.autoResizeColumns(1, 7);
+    sheet.getRange(1, 1, 1, 10).setFontWeight('bold').setBackground('#e8eefc');
+    sheet.autoResizeColumns(1, 10);
+  } else if (sheet.getRange(1, 8).getValue() !== '學校') {
+    sheet.getRange(1, 8, 1, 3).setValues([['學校', '科系', 'Email']]);
+    sheet.getRange(1, 8, 1, 3).setFontWeight('bold').setBackground('#e8eefc');
+    sheet.autoResizeColumns(8, 3);
   }
   return sheet;
 }
 
 function validateBooking_(payload) {
+  const school = String(payload.school || '').trim();
+  const department = String(payload.department || '').trim();
   const name = String(payload.name || '').trim();
   const phone = String(payload.phone || '').trim();
+  const email = String(payload.email || '').trim();
   const date = String(payload.date || '').trim();
   const slot = String(payload.slot || '').trim();
 
+  if (!school || school.length > 80) throw httpError_('學校格式不正確。');
+  if (!department || department.length > 80) throw httpError_('科系格式不正確。');
   if (!name || name.length > 30) throw httpError_('姓名格式不正確。');
   if (!/^09\d{8}$/.test(phone)) throw httpError_('手機號碼格式不正確。');
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw httpError_('Email 格式不正確。');
   if (!isDateKey_(date)) throw httpError_('預約日期格式不正確。');
   if (!VALID_SLOTS.includes(slot)) throw httpError_('預約時段不正確。');
 
   const today = Utilities.formatDate(new Date(), TIME_ZONE, 'yyyy-MM-dd');
   if (date < today) throw httpError_('不能預約過去的日期。');
 
-  return { name: name, phone: phone, date: date, slot: slot };
+  return {
+    school: school,
+    department: department,
+    name: name,
+    phone: phone,
+    email: email,
+    date: date,
+    slot: slot
+  };
 }
 
 function getAvailability_(weekStart) {
@@ -150,8 +168,11 @@ function createBooking_(booking) {
   const record = {
     id: Utilities.getUuid(),
     createdAt: Utilities.formatDate(new Date(), TIME_ZONE, 'yyyy-MM-dd HH:mm:ss'),
+    school: booking.school,
+    department: booking.department,
     name: booking.name,
     phone: booking.phone,
+    email: booking.email,
     date: booking.date,
     slot: booking.slot
   };
@@ -163,7 +184,10 @@ function createBooking_(booking) {
     safeSheetText_(record.phone),
     record.date,
     record.slot,
-    '寄送中'
+    '寄送中',
+    safeSheetText_(record.school),
+    safeSheetText_(record.department),
+    safeSheetText_(record.email)
   ]);
   return record;
 }
@@ -176,8 +200,11 @@ function sendNotification_(record) {
       subject: `【新預約】${record.date} ${slotLabel}`,
       body:
         `收到一筆新的預約：\n\n` +
+        `學校：${record.school}\n` +
+        `科系：${record.department}\n` +
         `姓名：${record.name}\n` +
         `手機：${record.phone}\n` +
+        `Email：${record.email}\n` +
         `日期：${record.date}\n` +
         `時段：${slotLabel}\n` +
         `預約編號：${record.id}\n` +
@@ -223,6 +250,9 @@ function getAdminSummary_() {
       slot: slot,
       name: stripSheetText_(row[2]),
       phone: phone,
+      school: stripSheetText_(row[7]),
+      department: stripSheetText_(row[8]),
+      email: stripSheetText_(row[9]),
       emailStatus: String(row[6] || '')
     });
   });

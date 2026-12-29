@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="可按週切換、每日早中晚預約的線上預約系統。">
-  <title>一週預約系統</title>
+  <meta name="description" content="成大南工升學輔導預約系統，可按週查看並預約諮詢時段。">
+  <title>成大南工資訊科升學輔導預約系統</title>
   <style>
     :root {
       color-scheme: light;
@@ -319,7 +319,7 @@
     <header class="topbar">
       <div class="brand">
         <div class="logo" aria-hidden="true">預</div>
-        <h1>一週預約系統</h1>
+        <h1>成大南工資訊科升學輔導預約系統</h1>
       </div>
       <button class="text-button" id="adminButton" type="button">管理總覽</button>
     </header>
@@ -327,7 +327,7 @@
     <section class="card login-shell" id="loginView">
       <div class="login-intro">
         <h2>選好時間，<br>完成預約。</h2>
-        <p>先輸入您的姓名與手機號碼，接著即可查看本週及後續每週的預約空檔。</p>
+        <p>先填寫學校、科系與聯絡資料，接著即可查看本週及後續每週的預約空檔。</p>
         <ol class="steps">
           <li><span>1</span>填寫聯絡資料</li>
           <li><span>2</span>選擇日期與時段</li>
@@ -338,12 +338,24 @@
         <h2>使用者資料</h2>
         <p class="muted">資料僅用於管理預約與聯絡。</p>
         <div class="field">
-          <label for="nameInput">姓名</label>
-          <input id="nameInput" name="name" maxlength="30" autocomplete="name" placeholder="請輸入姓名" required>
+          <label for="schoolInput">學校</label>
+          <input id="schoolInput" name="school" maxlength="80" autocomplete="organization" placeholder="請輸入學校名稱" required>
         </div>
         <div class="field">
-          <label for="phoneInput">手機號碼</label>
+          <label for="departmentInput">科系</label>
+          <input id="departmentInput" name="department" maxlength="80" placeholder="請輸入科系名稱" required>
+        </div>
+        <div class="field">
+          <label for="nameInput">聯絡人姓名</label>
+          <input id="nameInput" name="name" maxlength="30" autocomplete="name" placeholder="請輸入聯絡人姓名" required>
+        </div>
+        <div class="field">
+          <label for="phoneInput">聯絡電話</label>
           <input id="phoneInput" name="phone" inputmode="tel" maxlength="10" autocomplete="tel" pattern="09[0-9]{8}" placeholder="09xxxxxxxx" required>
+        </div>
+        <div class="field">
+          <label for="emailInput">Email</label>
+          <input id="emailInput" name="email" type="email" maxlength="254" autocomplete="email" placeholder="請輸入 Email" required>
         </div>
         <button class="button full" type="submit">進入預約畫面</button>
       </form>
@@ -351,7 +363,7 @@
 
     <section id="bookingView" class="hidden">
       <div class="user-bar">
-        <div>您好，<strong id="userName"></strong>　<span class="muted" id="userPhone"></span></div>
+        <div>您好，<strong id="userName"></strong>　<span class="muted" id="userDetails"></span></div>
         <div class="user-actions">
           <button class="button secondary" id="logoutButton" type="button">更換資料</button>
         </div>
@@ -402,7 +414,7 @@
         <h3>預約明細</h3>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>日期</th><th>時段</th><th>姓名</th><th>手機</th><th>通知</th></tr></thead>
+            <thead><tr><th>日期</th><th>時段</th><th>學校</th><th>科系</th><th>聯絡人</th><th>電話</th><th>Email</th><th>通知</th></tr></thead>
             <tbody id="bookingRows"></tbody>
           </table>
         </div>
@@ -463,7 +475,12 @@
 
     function readUser() {
       try {
-        return JSON.parse(sessionStorage.getItem('reservationUser') || 'null');
+        const user = JSON.parse(sessionStorage.getItem('reservationUser') || 'null');
+        if (!user || !user.school || !user.department || !user.name || !user.phone || !user.email) {
+          sessionStorage.removeItem('reservationUser');
+          return null;
+        }
+        return user;
       } catch (error) {
         sessionStorage.removeItem('reservationUser');
         return null;
@@ -680,8 +697,11 @@
       try {
         const result = await postJson({
           action: 'reserve',
+          school: state.user.school,
+          department: state.user.department,
           name: state.user.name,
           phone: state.user.phone,
+          email: state.user.email,
           date,
           slot: slot.id
         });
@@ -698,7 +718,8 @@
 
     function showBookingView() {
       document.getElementById('userName').textContent = state.user.name;
-      document.getElementById('userPhone').textContent = state.user.phone;
+      document.getElementById('userDetails').textContent =
+        `${state.user.school}・${state.user.department}・${state.user.phone}・${state.user.email}`;
       elements.loginView.classList.add('hidden');
       elements.bookingView.classList.remove('hidden');
       loadAvailability();
@@ -736,7 +757,16 @@
       data.bookings.forEach((booking) => {
         const slot = SLOT_DEFINITIONS.find((item) => item.id === booking.slot);
         const row = document.createElement('tr');
-        [booking.date, slot ? slot.name + '時段' : booking.slot, booking.name, booking.phone, booking.emailStatus]
+        [
+          booking.date,
+          slot ? slot.name + '時段' : booking.slot,
+          booking.school,
+          booking.department,
+          booking.name,
+          booking.phone,
+          booking.email,
+          booking.emailStatus
+        ]
           .forEach((value) => {
             const cell = document.createElement('td');
             cell.textContent = value;
@@ -747,7 +777,7 @@
       if (!data.bookings.length) {
         const row = document.createElement('tr');
         const cell = document.createElement('td');
-        cell.colSpan = 5;
+        cell.colSpan = 8;
         cell.textContent = '目前沒有預約資料。';
         row.appendChild(cell);
         rows.appendChild(row);
@@ -758,13 +788,16 @@
 
     document.getElementById('loginForm').addEventListener('submit', (event) => {
       event.preventDefault();
+      const school = document.getElementById('schoolInput').value.trim();
+      const department = document.getElementById('departmentInput').value.trim();
       const name = document.getElementById('nameInput').value.trim();
       const phone = document.getElementById('phoneInput').value.trim();
-      if (!name || !/^09\d{8}$/.test(phone)) {
-        alert('請輸入姓名及正確的 10 碼手機號碼。');
+      const email = document.getElementById('emailInput').value.trim();
+      if (!school || !department || !name || !/^09\d{8}$/.test(phone) || !email) {
+        alert('請填寫學校、科系、聯絡人姓名、Email，並輸入正確的 10 碼手機號碼。');
         return;
       }
-      saveUser({ name, phone });
+      saveUser({ school, department, name, phone, email });
       showBookingView();
     });
 
