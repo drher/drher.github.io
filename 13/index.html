@@ -350,8 +350,8 @@
           <input id="nameInput" name="name" maxlength="30" autocomplete="name" placeholder="請輸入聯絡人姓名" required>
         </div>
         <div class="field">
-          <label for="phoneInput">聯絡電話</label>
-          <input id="phoneInput" name="phone" inputmode="tel" maxlength="10" autocomplete="tel" pattern="09[0-9]{8}" placeholder="09xxxxxxxx" required>
+          <label for="phoneInput">LINE ID 或 可加 LINE 之手機號碼</label>
+          <input id="phoneInput" name="phone" maxlength="50" autocomplete="off" placeholder="請輸入 LINE ID 或可加 LINE 的手機號碼" required>
         </div>
         <div class="field">
           <label for="emailInput">Email</label>
@@ -414,7 +414,7 @@
         <h3>預約明細</h3>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>日期</th><th>時段</th><th>學校</th><th>科系</th><th>聯絡人</th><th>電話</th><th>Email</th><th>通知</th></tr></thead>
+            <thead><tr><th>日期</th><th>時段</th><th>學校</th><th>科系</th><th>聯絡人</th><th>LINE ID / 可加 LINE 手機</th><th>Email</th><th>通知</th></tr></thead>
             <tbody id="bookingRows"></tbody>
           </table>
         </div>
@@ -801,8 +801,8 @@
       const name = document.getElementById('nameInput').value.trim();
       const phone = document.getElementById('phoneInput').value.trim();
       const email = document.getElementById('emailInput').value.trim();
-      if (!school || !department || !name || !/^09\d{8}$/.test(phone) || !email) {
-        alert('請填寫學校、科系、聯絡人姓名、Email，並輸入正確的 10 碼手機號碼。');
+      if (!school || !department || !name || !phone || phone.length > 50 || !email) {
+        alert('請填寫學校、科系、聯絡人姓名、LINE ID 或可加 LINE 的手機號碼及 Email。');
         return;
       }
       saveUser({ school, department, name, phone, email });

@@ -100,7 +100,7 @@ function getOrCreateSheet_(spreadsheet) {
   let sheet = spreadsheet.getSheetByName(SHEET_NAME);
   if (!sheet) {
     sheet = spreadsheet.insertSheet(SHEET_NAME);
-    sheet.appendRow(['預約編號', '建立時間', '聯絡人姓名', '聯絡電話', '日期', '時段', '通知狀態', '學校', '科系', 'Email']);
+    sheet.appendRow(['預約編號', '建立時間', '聯絡人姓名', 'LINE 聯絡方式', '日期', '時段', '通知狀態', '學校', '科系', 'Email']);
     sheet.setFrozenRows(1);
     sheet.getRange(1, 1, 1, 10).setFontWeight('bold').setBackground('#e8eefc');
     sheet.autoResizeColumns(1, 10);
@@ -108,6 +108,10 @@ function getOrCreateSheet_(spreadsheet) {
     sheet.getRange(1, 8, 1, 3).setValues([['學校', '科系', 'Email']]);
     sheet.getRange(1, 8, 1, 3).setFontWeight('bold').setBackground('#e8eefc');
     sheet.autoResizeColumns(8, 3);
+  }
+  const contactHeader = sheet.getRange(1, 4);
+  if (contactHeader.getValue() === '聯絡電話' || contactHeader.getValue() === '手機') {
+    contactHeader.setValue('LINE 聯絡方式');
   }
   return sheet;
 }
@@ -124,7 +128,7 @@ function validateBooking_(payload) {
   if (!school || school.length > 80) throw httpError_('學校格式不正確。');
   if (!department || department.length > 80) throw httpError_('科系格式不正確。');
   if (!name || name.length > 30) throw httpError_('姓名格式不正確。');
-  if (!/^09\d{8}$/.test(phone)) throw httpError_('手機號碼格式不正確。');
+  if (!phone || phone.length > 50) throw httpError_('請輸入 LINE ID 或可加 LINE 的手機號碼。');
   if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw httpError_('Email 格式不正確。');
   if (!isDateKey_(date)) throw httpError_('預約日期格式不正確。');
   if (!VALID_SLOTS.includes(slot)) throw httpError_('預約時段不正確。');
@@ -213,7 +217,7 @@ function sendNotifications_(record) {
         `學校：${record.school}\n` +
         `科系：${record.department}\n` +
         `姓名：${record.name}\n` +
-        `手機：${record.phone}\n` +
+        `LINE 聯絡方式：${record.phone}\n` +
         `Email：${record.email}\n` +
         `日期：${record.date}\n` +
         `時段：${slotLabel}\n` +
@@ -234,7 +238,7 @@ function sendNotifications_(record) {
         `學校：${record.school}\n` +
         `科系：${record.department}\n` +
         `聯絡人：${record.name}\n` +
-        `聯絡電話：${record.phone}\n` +
+        `LINE 聯絡方式：${record.phone}\n` +
         `日期：${record.date}\n` +
         `時段：${slotLabel}\n` +
         `預約編號：${record.id}\n\n` +
