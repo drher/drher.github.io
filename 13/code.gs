@@ -51,11 +51,18 @@ function doPost(e) {
       lock.releaseLock();
     }
 
-    const notificationSent = sendNotification_(record);
-    if (notificationSent) updateEmailStatus_(record.id, '已送出');
-    else updateEmailStatus_(record.id, '送出失敗');
+    const emailStatus = sendNotifications_(record);
+    updateEmailStatus_(
+      record.id,
+      `管理者通知${emailStatus.adminSent ? '已送出' : '送出失敗'}；預約者確認信${emailStatus.userSent ? '已送出' : '送出失敗'}`
+    );
 
-    return jsonOutput_({ ok: true, id: record.id, notificationSent: notificationSent });
+    return jsonOutput_({
+      ok: true,
+      id: record.id,
+      adminNotificationSent: emailStatus.adminSent,
+      userConfirmationSent: emailStatus.userSent
+    });
   } catch (error) {
     return jsonError_(error);
   }
@@ -192,8 +199,11 @@ function createBooking_(booking) {
   return record;
 }
 
-function sendNotification_(record) {
+function sendNotifications_(record) {
   const slotLabel = `${record.slot}–${addOneHour_(record.slot)}`;
+  let adminSent = false;
+  let userSent = false;
+
   try {
     MailApp.sendEmail({
       to: NOTIFICATION_EMAIL,
@@ -210,11 +220,32 @@ function sendNotification_(record) {
         `預約編號：${record.id}\n` +
         `建立時間：${record.createdAt} (${TIME_ZONE})`
     });
-    return true;
+    adminSent = true;
   } catch (error) {
-    console.error(`寄送預約通知失敗 (${record.id}): ${error.message}`);
-    return false;
+    console.error(`寄送管理者預約通知失敗 (${record.id}): ${error.message}`);
   }
+
+  try {
+    MailApp.sendEmail({
+      to: record.email,
+      subject: `【預約成功】${record.date} ${slotLabel}`,
+      body:
+        `您好，您的升學輔導預約已完成。\n\n` +
+        `學校：${record.school}\n` +
+        `科系：${record.department}\n` +
+        `聯絡人：${record.name}\n` +
+        `聯絡電話：${record.phone}\n` +
+        `日期：${record.date}\n` +
+        `時段：${slotLabel}\n` +
+        `預約編號：${record.id}\n\n` +
+        `如需更改或取消預約，請聯絡管理者。`
+    });
+    userSent = true;
+  } catch (error) {
+    console.error(`寄送預約者確認信失敗 (${record.id}): ${error.message}`);
+  }
+
+  return { adminSent: adminSent, userSent: userSent };
 }
 
 function updateEmailStatus_(bookingId, status) {

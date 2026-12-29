@@ -705,11 +705,19 @@
           date,
           slot: slot.id
         });
-        const message = result.notificationSent
-          ? '預約完成，通知 Email 已送出。'
-          : '預約完成，但通知 Email 暫時未送出；請聯絡管理者確認。';
+        const bothEmailsSent = result.adminNotificationSent && result.userConfirmationSent;
+        const message = bothEmailsSent
+          ? '預約完成，管理者通知與您的預約確認信皆已寄出。'
+          : result.userConfirmationSent
+            ? '預約完成，確認信已寄至您的 Email；管理者通知寄送失敗，請聯絡管理者確認。'
+            : result.adminNotificationSent
+              ? '預約完成，管理者通知已寄出；您的確認信寄送失敗，請確認 Email 並聯絡管理者。'
+              : '預約完成，但管理者通知與您的確認信皆未能寄出；請聯絡管理者確認。';
         const refreshed = await loadAvailability();
-        showBookingNotice(refreshed ? message : `${message} 空檔更新失敗，請重新整理。`, refreshed ? 'success' : 'error');
+        showBookingNotice(
+          refreshed ? message : `${message} 空檔更新失敗，請重新整理。`,
+          refreshed && bothEmailsSent ? 'success' : 'error'
+        );
       } catch (error) {
         const refreshed = await loadAvailability();
         showBookingNotice(refreshed ? error.message : `${error.message} 空檔更新失敗，請重新整理。`, 'error');
