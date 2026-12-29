@@ -8,6 +8,15 @@
 4. 在 Apps Script 的「專案設定 → Script Properties」新增：
    - 名稱：`ADMIN_PASSWORD`
    - 值：自行設定的管理者密碼
+   - 名稱：`VERIFICATION_SECRET`
+   - 值：用安全隨機產生器建立的 32 位元組以上密鑰，例如在自己的 Windows PowerShell 執行以下指令，將輸出複製至 Script Properties，勿公開或提交至儲存庫：
+     ```powershell
+     $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+     $bytes = New-Object byte[] 32
+     $rng.GetBytes($bytes)
+     [Convert]::ToBase64String($bytes)
+     $rng.Dispose()
+     ```
 5. 在編輯器選擇並執行 `setupReservationSystem`，完成 Google 授權。
 6. 點選「部署 → 新增部署 → Web App」：
    - 執行身分：我
@@ -15,6 +24,8 @@
 7. 直接使用部署產生的 `/exec` 網址即可；GAS 託管頁面會自動使用目前部署的網址作為 API 端點。
 
 GAS 第一次執行會自動建立「成大南工升學輔導預約系統資料」試算表。預約者需填寫學校、科系、聯絡人姓名、LINE ID 或可加 LINE 的手機號碼與 Email；資料會存入試算表，並包含在寄送至 `drhermail@gmail.com` 的管理通知中。預約完成後，系統也會寄送確認信至預約者填寫的 Email。
+
+填寫資料後須先接收驗證信，點選信中的專屬連結進入 GAS 預約頁面。連結自寄出起最多有效 15 分鐘，完成一筆預約後即失效；再次預約需重新驗證。系統限制同一 Email 每分鐘申請一次，整體每分鐘最多 10 次；快取可能提前失效，屆時請重新申請。Email 驗證無法阻止使用真實信箱的惡意預約。
 
 ## 使用 GitHub Pages 前端
 
@@ -26,7 +37,7 @@ const GAS_EXEC_URL = 'https://script.google.com/macros/s/.../exec';
 
 不要將 `GAS_EXEC_URL` 留空後從 GitHub Pages 使用，否則請求會送到 GitHub Pages 網址而非 GAS。
 
-更新 Apps Script 後，需要建立新部署版本，前端才會讀到最新版。
+更新 Apps Script 後，需要將 `code.gs` 與 `index.html` 都更新至 GAS 專案，並更新 Web App 部署至新版本；驗證信中的連結會開啟該 GAS 部署的頁面。
 
 ## 管理總覽
 

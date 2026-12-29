@@ -327,11 +327,11 @@
     <section class="card login-shell" id="loginView">
       <div class="login-intro">
         <h2>選好時間，<br>完成預約。</h2>
-        <p>先填寫學校、科系與聯絡資料，接著即可查看本週及後續每週的預約空檔。</p>
+        <p>填寫資料後，請至 Email 點選驗證連結，再查看預約空檔。</p>
         <ol class="steps">
           <li><span>1</span>填寫聯絡資料</li>
-          <li><span>2</span>選擇日期與時段</li>
-          <li><span>3</span>完成預約</li>
+          <li><span>2</span>透過 Email 驗證</li>
+          <li><span>3</span>選擇時段並完成預約</li>
         </ol>
       </div>
       <form class="login-form" id="loginForm">
@@ -357,7 +357,8 @@
           <label for="emailInput">Email</label>
           <input id="emailInput" name="email" type="email" maxlength="254" autocomplete="email" placeholder="請輸入 Email" required>
         </div>
-        <button class="button full" type="submit">進入預約畫面</button>
+        <button class="button full" type="submit">接收 Email 驗證信</button>
+        <div class="notice" id="loginNotice" role="status" aria-live="polite"></div>
       </form>
     </section>
 
@@ -443,6 +444,7 @@
     // 由 GAS 直接開啟本頁時，不需要修改。
     const GAS_EXEC_URL = 'https://script.google.com/macros/s/AKfycbx4ZF2mWfJk5Ouq9JLFdQOMOGGoG-oNE31AWQxNMOrOVHamNqBRiImrOPrOGVeZ6p5ulQ/exec';
     const DEPLOYED_GAS_EXEC_URL = '<?= GAS_EXEC_URL ?>';
+    const DEPLOYED_VERIFICATION_TOKEN = '<?= VERIFICATION_TOKEN ?>';
     const SLOT_DEFINITIONS = [
       '09:00', '10:00', '11:00', '12:00', '13:00', '14:00',
       '15:00', '16:00', '17:00', '18:00', '19:00', '20:00'
@@ -476,7 +478,7 @@
     function readUser() {
       try {
         const user = JSON.parse(sessionStorage.getItem('reservationUser') || 'null');
-        if (!user || !user.school || !user.department || !user.name || !user.phone || !user.email) {
+        if (!user || !user.token) {
           sessionStorage.removeItem('reservationUser');
           return null;
         }
@@ -514,7 +516,7 @@
 
     function endpoint(action) {
       const deployedUrl = DEPLOYED_GAS_EXEC_URL.startsWith('https://') ? DEPLOYED_GAS_EXEC_URL : '';
-      const base = GAS_EXEC_URL || deployedUrl || window.location.href.split('?')[0];
+      const base = deployedUrl || GAS_EXEC_URL || window.location.href.split('?')[0];
       if (!base || base.startsWith('file:') || !base.startsWith('https://script.google.com/')) {
         throw new Error('請先將 GAS_EXEC_URL 設定為已部署的 Web App 網址。');
       }
@@ -633,7 +635,7 @@
           if (expired) slotButton.classList.add('expired');
           if (selected) slotButton.classList.add('selected');
           slotButton.textContent = booked ? `${slot.name}（已預約）` : expired ? `${slot.name}（已過期）` : slot.name;
-          slotButton.disabled = booked || expired || state.loading || !state.availabilityLoaded;
+          slotButton.disabled = booked || expired || state.loading || !state.availabilityLoaded || !state.user?.token;
           slotButton.setAttribute('aria-pressed', String(selected));
           slotButton.addEventListener('click', () => {
             state.selectedSlot = slot.id;
@@ -650,7 +652,7 @@
           : state.selectedSlot
             ? `預約 ${SLOT_DEFINITIONS.find((slot) => slot.id === state.selectedSlot).name}`
             : '請先選擇時段';
-        reserveButton.disabled = expired || state.loading || !state.availabilityLoaded || !state.selectedSlot;
+        reserveButton.disabled = expired || state.loading || !state.availabilityLoaded || !state.selectedSlot || !state.user?.token;
         reserveButton.addEventListener('click', () => {
           const slot = SLOT_DEFINITIONS.find((item) => item.id === state.selectedSlot);
           if (slot) reserve(selectedDateKey, slot);
@@ -697,11 +699,7 @@
       try {
         const result = await postJson({
           action: 'reserve',
-          school: state.user.school,
-          department: state.user.department,
-          name: state.user.name,
-          phone: state.user.phone,
-          email: state.user.email,
+          token: state.user.token,
           date,
           slot: slot.id
         });
@@ -713,9 +711,11 @@
             : result.adminNotificationSent
               ? '預約完成，管理者通知已寄出；您的確認信寄送失敗，請確認 Email 並聯絡管理者。'
               : '預約完成，但管理者通知與您的確認信皆未能寄出；請聯絡管理者確認。';
+        sessionStorage.removeItem('reservationUser');
+        state.user.token = null;
         const refreshed = await loadAvailability();
         showBookingNotice(
-          refreshed ? message : `${message} 空檔更新失敗，請重新整理。`,
+          `${message} 如需再次預約，請點選「更換資料」重新驗證。${refreshed ? '' : ' 空檔更新失敗，請重新整理。'}`,
           refreshed && bothEmailsSent ? 'success' : 'error'
         );
       } catch (error) {
@@ -794,7 +794,25 @@
       elements.adminView.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
-    document.getElementById('loginForm').addEventListener('submit', (event) => {
+    function showLoginNotice(message, kind = '') {
+      const notice = document.getElementById('loginNotice');
+      notice.textContent = message;
+      notice.className = `notice show ${kind}`.trim();
+    }
+
+    async function enterWithToken(token) {
+      try {
+        const data = await postJson({ action: 'verify', token });
+        saveUser({ ...data.user, token });
+        showBookingView();
+      } catch (error) {
+        sessionStorage.removeItem('reservationUser');
+        state.user = null;
+        showLoginNotice(error.message, 'error');
+      }
+    }
+
+    document.getElementById('loginForm').addEventListener('submit', async (event) => {
       event.preventDefault();
       const school = document.getElementById('schoolInput').value.trim();
       const department = document.getElementById('departmentInput').value.trim();
@@ -805,8 +823,16 @@
         alert('請填寫學校、科系、聯絡人姓名、LINE ID 或可加 LINE 的手機號碼及 Email。');
         return;
       }
-      saveUser({ school, department, name, phone, email });
-      showBookingView();
+      const button = event.currentTarget.querySelector('button[type="submit"]');
+      button.disabled = true;
+      try {
+        await postJson({ action: 'requestVerification', school, department, name, phone, email });
+        showLoginNotice('驗證信已寄出，請至 Email 點選專屬連結。連結有效 15 分鐘，可完成一筆預約。', 'success');
+      } catch (error) {
+        showLoginNotice(error.message, 'error');
+      } finally {
+        button.disabled = false;
+      }
     });
 
     document.getElementById('logoutButton').addEventListener('click', () => {
@@ -846,7 +872,11 @@
       }
     });
 
-    if (state.user) showBookingView();
+    if (/^[A-Za-z0-9_-]{43}$/.test(DEPLOYED_VERIFICATION_TOKEN)) {
+      enterWithToken(DEPLOYED_VERIFICATION_TOKEN);
+    } else if (state.user) {
+      enterWithToken(state.user.token);
+    }
   </script>
 </body>
 </html>

@@ -2,6 +2,9 @@ const TIME_ZONE = 'Asia/Taipei';
 const NOTIFICATION_EMAIL = 'drhermail@gmail.com';
 const SPREADSHEET_PROPERTY = 'RESERVATION_SPREADSHEET_ID';
 const SHEET_NAME = '預約總表';
+const VERIFICATION_TTL_SECONDS = 900;
+const VERIFICATION_COOLDOWN_SECONDS = 60;
+const VERIFICATION_REQUESTS_PER_MINUTE = 10;
 const VALID_SLOTS = [
   '09:00', '10:00', '11:00', '12:00', '13:00', '14:00',
   '15:00', '16:00', '17:00', '18:00', '19:00', '20:00'
@@ -13,6 +16,8 @@ function doGet(e) {
     if (!action) {
       const template = HtmlService.createTemplateFromFile('index');
       template.GAS_EXEC_URL = ScriptApp.getService().getUrl();
+      template.VERIFICATION_TOKEN = /^[A-Za-z0-9_-]{43}$/.test(e && e.parameter && e.parameter.verify || '')
+        ? e.parameter.verify : '';
       return template.evaluate()
         .setTitle('成大南工升學輔導預約系統')
         .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
@@ -38,15 +43,24 @@ function doPost(e) {
       assertAdmin_(payload.key);
       return jsonOutput_({ ok: true, ...getAdminSummary_() });
     }
+    if (payload.action === 'requestVerification') {
+      requestVerification_(validateUser_(payload));
+      return jsonOutput_({ ok: true });
+    }
+    if (payload.action === 'verify') {
+      return jsonOutput_({ ok: true, user: verifiedUser_(payload.token) });
+    }
     if (payload.action !== 'reserve') throw httpError_('不支援的操作。');
 
-    const booking = validateBooking_(payload);
     const lock = LockService.getScriptLock();
     if (!lock.tryLock(15000)) throw httpError_('系統忙碌中，請稍後再試。');
 
     let record;
     try {
+      const user = verifiedUser_(payload.token);
+      const booking = validateBooking_({ ...user, date: payload.date, slot: payload.slot });
       record = createBooking_(booking);
+      CacheService.getScriptCache().remove(`verification:${payload.token}`);
     } finally {
       lock.releaseLock();
     }
@@ -66,6 +80,65 @@ function doPost(e) {
   } catch (error) {
     return jsonError_(error);
   }
+}
+
+function requestVerification_(user) {
+  const secret = PropertiesService.getScriptProperties().getProperty('VERIFICATION_SECRET');
+  if (!secret || secret.length < 43) {
+    throw httpError_('Email 驗證尚未設定，請聯絡管理者。');
+  }
+  const nonce = `${Utilities.getUuid()}:${Utilities.getUuid()}`;
+  const token = Utilities.base64EncodeWebSafe(
+    Utilities.computeHmacSha256Signature(nonce, secret)
+  ).replace(/=+$/, '');
+  const cache = CacheService.getScriptCache();
+  const emailKey = Utilities.base64EncodeWebSafe(
+    Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, user.email.toLowerCase())
+  ).replace(/=+$/, '');
+  const cooldownKey = `verification-cooldown:${emailKey}`;
+  const rateKey = `verification-rate:${Math.floor(Date.now() / 60000)}`;
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) throw httpError_('系統忙碌中，請稍後再試。');
+  try {
+    if (cache.get(cooldownKey)) throw httpError_('驗證信已寄送或正在處理，請稍候一分鐘再試。');
+    const requestCount = Number(cache.get(rateKey) || 0);
+    if (requestCount >= VERIFICATION_REQUESTS_PER_MINUTE) throw httpError_('驗證請求過多，請稍後再試。');
+    cache.put(rateKey, String(requestCount + 1), 120);
+    cache.put(cooldownKey, '1', VERIFICATION_COOLDOWN_SECONDS);
+    cache.put(`verification:${token}`, JSON.stringify(user), VERIFICATION_TTL_SECONDS);
+  } finally {
+    lock.releaseLock();
+  }
+
+  const url = ScriptApp.getService().getUrl();
+  if (!url) {
+    cache.remove(`verification:${token}`);
+    throw httpError_('驗證系統尚未部署，請聯絡管理者。');
+  }
+  try {
+    MailApp.sendEmail({
+      to: user.email,
+      subject: '【Email 驗證】升學輔導預約系統',
+      body:
+        `您好，請點選以下專屬連結驗證 Email 並進入預約系統：\n\n` +
+        `${url}?verify=${token}\n\n` +
+        `連結自寄出起 15 分鐘內有效，可完成一筆預約。請勿轉傳此連結。\n` +
+        `若您未申請預約，請忽略此信。`
+    });
+  } catch (error) {
+    cache.remove(`verification:${token}`);
+    console.error(`寄送驗證信失敗: ${error.message}`);
+    throw httpError_('驗證信寄送失敗，請稍後再試。');
+  }
+}
+
+function verifiedUser_(token) {
+  if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token)) {
+    throw httpError_('請先透過 Email 驗證連結進入預約系統。');
+  }
+  const saved = CacheService.getScriptCache().get(`verification:${token}`);
+  if (!saved) throw httpError_('驗證連結已失效或已使用，請重新申請驗證信。');
+  return JSON.parse(saved);
 }
 
 function setupReservationSystem() {
@@ -116,35 +189,31 @@ function getOrCreateSheet_(spreadsheet) {
   return sheet;
 }
 
-function validateBooking_(payload) {
+function validateUser_(payload) {
   const school = String(payload.school || '').trim();
   const department = String(payload.department || '').trim();
   const name = String(payload.name || '').trim();
   const phone = String(payload.phone || '').trim();
   const email = String(payload.email || '').trim();
-  const date = String(payload.date || '').trim();
-  const slot = String(payload.slot || '').trim();
-
   if (!school || school.length > 80) throw httpError_('學校格式不正確。');
   if (!department || department.length > 80) throw httpError_('科系格式不正確。');
   if (!name || name.length > 30) throw httpError_('姓名格式不正確。');
   if (!phone || phone.length > 50) throw httpError_('請輸入 LINE ID 或可加 LINE 的手機號碼。');
   if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw httpError_('Email 格式不正確。');
+  return { school: school, department: department, name: name, phone: phone, email: email };
+}
+
+function validateBooking_(payload) {
+  const user = validateUser_(payload);
+  const date = String(payload.date || '').trim();
+  const slot = String(payload.slot || '').trim();
   if (!isDateKey_(date)) throw httpError_('預約日期格式不正確。');
   if (!VALID_SLOTS.includes(slot)) throw httpError_('預約時段不正確。');
 
   const today = Utilities.formatDate(new Date(), TIME_ZONE, 'yyyy-MM-dd');
   if (date < today) throw httpError_('不能預約過去的日期。');
 
-  return {
-    school: school,
-    department: department,
-    name: name,
-    phone: phone,
-    email: email,
-    date: date,
-    slot: slot
-  };
+  return { ...user, date: date, slot: slot };
 }
 
 function getAvailability_(weekStart) {
