@@ -404,22 +404,12 @@
       </div>
       <div class="admin-grid">
         <div class="stat">總預約數<strong id="totalBookings">0</strong></div>
-        <div class="stat">最熱門時段<strong id="popularSlot">—</strong></div>
-        <div class="stat">預約者數<strong id="totalUsers">0</strong></div>
-      </div>
-      <div class="chart-card">
-        <h3>各時段預約量</h3>
-        <div id="slotChart"></div>
-      </div>
-      <div class="chart-card">
-        <h3>各星期預約量</h3>
-        <div id="dayChart"></div>
       </div>
       <div class="chart-card">
         <h3>預約明細</h3>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>日期</th><th>時段</th><th>學校</th><th>科系</th><th>聯絡人</th><th>LINE ID / 可加 LINE 手機</th><th>Email</th><th>通知</th></tr></thead>
+            <thead><tr><th>登入時間</th><th>日期</th><th>時段</th><th>學校</th><th>科系</th><th>聯絡人</th><th>LINE ID / 可加 LINE 手機</th><th>Email</th><th>通知</th><th>操作</th></tr></thead>
             <tbody id="bookingRows"></tbody>
           </table>
         </div>
@@ -742,39 +732,15 @@
       loadAvailability();
     }
 
-    function renderChart(container, labels, values) {
-      container.innerHTML = '';
-      const maximum = Math.max(...values, 1);
-      labels.forEach((label, index) => {
-        const row = document.createElement('div');
-        row.className = 'bar-row';
-        row.innerHTML =
-          `<span>${label}</span><div class="bar-track"><div class="bar-fill" style="width:${Math.round(values[index] / maximum * 100)}%"></div></div>` +
-          `<strong>${values[index]}</strong>`;
-        container.appendChild(row);
-      });
-    }
-
     function renderAdmin(data) {
-      const slotLabels = SLOT_DEFINITIONS.map((slot) => slot.name);
-      const slotValues = SLOT_DEFINITIONS.map((slot) => Number(data.bySlot[slot.id] || 0));
-      const popularIndex = slotValues.indexOf(Math.max(...slotValues));
       document.getElementById('totalBookings').textContent = data.bookings.length;
-      document.getElementById('totalUsers').textContent = data.uniqueUsers;
-      document.getElementById('popularSlot').textContent = data.bookings.length ? `${slotLabels[popularIndex]}時段` : '—';
-      renderChart(document.getElementById('slotChart'), slotLabels, slotValues);
-      renderChart(
-        document.getElementById('dayChart'),
-        DAY_NAMES,
-        DAY_NAMES.map((_, index) => Number(data.byDay[index] || 0))
-      );
-
       const rows = document.getElementById('bookingRows');
       rows.innerHTML = '';
       data.bookings.forEach((booking) => {
         const slot = SLOT_DEFINITIONS.find((item) => item.id === booking.slot);
         const row = document.createElement('tr');
         [
+          booking.loginAt || '—',
           booking.date,
           slot ? slot.name + '時段' : booking.slot,
           booking.school,
@@ -789,12 +755,29 @@
             cell.textContent = value;
             row.appendChild(cell);
           });
+        const actionCell = document.createElement('td');
+        const deleteButton = document.createElement('button');
+        deleteButton.type = 'button';
+        deleteButton.className = 'text-button';
+        deleteButton.textContent = '刪除';
+        deleteButton.addEventListener('click', async () => {
+          if (!confirm(`確定刪除 ${booking.date} ${slot ? slot.name : booking.slot} 的預約嗎？`)) return;
+          try {
+            await postJson({ action: 'cancelBooking', key: state.adminKey, id: booking.id });
+            const refreshed = await postJson({ action: 'admin', key: state.adminKey });
+            renderAdmin(refreshed);
+          } catch (error) {
+            alert(error.message);
+          }
+        });
+        actionCell.appendChild(deleteButton);
+        row.appendChild(actionCell);
         rows.appendChild(row);
       });
       if (!data.bookings.length) {
         const row = document.createElement('tr');
         const cell = document.createElement('td');
-        cell.colSpan = 8;
+        cell.colSpan = 10;
         cell.textContent = '目前沒有預約資料。';
         row.appendChild(cell);
         rows.appendChild(row);

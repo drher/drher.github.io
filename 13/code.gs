@@ -54,12 +54,27 @@ function doPost(e) {
       assertAdmin_(payload.key);
       return jsonOutput_({ ok: true, cancelled: clearAllBookings_() });
     }
+    if (payload.action === 'cancelBooking') {
+      assertAdmin_(payload.key);
+      return jsonOutput_({ ok: true, cancelled: cancelBooking_(payload.id) });
+    }
     if (payload.action === 'requestVerification') {
       requestVerification_(validateUser_(payload));
       return jsonOutput_({ ok: true });
     }
     if (payload.action === 'verify') {
-      return jsonOutput_({ ok: true, user: verifiedUser_(payload.token) });
+      const user = verifiedUser_(payload.token);
+      const cache = CacheService.getScriptCache();
+      const loginKey = `verification-login:${payload.token}`;
+      user.loginAt = cache.get(loginKey) || Utilities.formatDate(
+        new Date(),
+        TIME_ZONE,
+        'yyyy-MM-dd HH:mm:ss'
+      );
+      if (!cache.get(loginKey)) {
+        cache.put(loginKey, user.loginAt, VERIFICATION_TTL_SECONDS);
+      }
+      return jsonOutput_({ ok: true, user: user });
     }
     if (payload.action !== 'reserve') throw httpError_('不支援的操作。');
 
@@ -69,9 +84,11 @@ function doPost(e) {
     let record;
     try {
       const user = verifiedUser_(payload.token);
+      user.loginAt = CacheService.getScriptCache().get(`verification-login:${payload.token}`) || '';
       const booking = validateBooking_({ ...user, date: payload.date, slot: payload.slot });
       record = createBooking_(booking);
       CacheService.getScriptCache().remove(`verification:${payload.token}`);
+      CacheService.getScriptCache().remove(`verification-login:${payload.token}`);
     } finally {
       lock.releaseLock();
     }
@@ -214,10 +231,10 @@ function getOrCreateSheet_(spreadsheet) {
   let sheet = spreadsheet.getSheetByName(SHEET_NAME);
   if (!sheet) {
     sheet = spreadsheet.insertSheet(SHEET_NAME);
-    sheet.appendRow(['預約編號', '建立時間', '聯絡人姓名', 'LINE 聯絡方式', '日期', '時段', '通知狀態', '學校', '科系', 'Email']);
+    sheet.appendRow(['預約編號', '建立時間', '聯絡人姓名', 'LINE 聯絡方式', '日期', '時段', '通知狀態', '學校', '科系', 'Email', '登入時間']);
     sheet.setFrozenRows(1);
-    sheet.getRange(1, 1, 1, 10).setFontWeight('bold').setBackground('#e8eefc');
-    sheet.autoResizeColumns(1, 10);
+    sheet.getRange(1, 1, 1, 11).setFontWeight('bold').setBackground('#e8eefc');
+    sheet.autoResizeColumns(1, 11);
   } else if (sheet.getRange(1, 8).getValue() !== '學校') {
     sheet.getRange(1, 8, 1, 3).setValues([['學校', '科系', 'Email']]);
     sheet.getRange(1, 8, 1, 3).setFontWeight('bold').setBackground('#e8eefc');
@@ -226,6 +243,9 @@ function getOrCreateSheet_(spreadsheet) {
   const contactHeader = sheet.getRange(1, 4);
   if (contactHeader.getValue() === '聯絡電話' || contactHeader.getValue() === '手機') {
     contactHeader.setValue('LINE 聯絡方式');
+  }
+  if (sheet.getRange(1, 11).getValue() !== '登入時間') {
+    sheet.getRange(1, 11).setValue('登入時間').setFontWeight('bold').setBackground('#e8eefc');
   }
   return sheet;
 }
@@ -291,6 +311,7 @@ function createBooking_(booking) {
   const record = {
     id: Utilities.getUuid(),
     createdAt: Utilities.formatDate(new Date(), TIME_ZONE, 'yyyy-MM-dd HH:mm:ss'),
+    loginAt: booking.loginAt || '',
     school: booking.school,
     department: booking.department,
     name: booking.name,
@@ -310,7 +331,8 @@ function createBooking_(booking) {
     '寄送中',
     safeSheetText_(record.school),
     safeSheetText_(record.department),
-    safeSheetText_(record.email)
+    safeSheetText_(record.email),
+    record.loginAt
   ]);
   return record;
 }
@@ -400,6 +422,8 @@ function getAdminSummary_() {
     byDay[dayIndex] += 1;
     users[phone] = true;
     bookings.push({
+      id: String(row[0] || ''),
+      loginAt: String(row[10] || ''),
       date: date,
       slot: slot,
       name: stripSheetText_(row[2]),
@@ -412,7 +436,7 @@ function getAdminSummary_() {
   });
 
   bookings.sort((left, right) => {
-    const byDate = right.date.localeCompare(left.date);
+    const byDate = left.date.localeCompare(right.date);
     return byDate || VALID_SLOTS.indexOf(left.slot) - VALID_SLOTS.indexOf(right.slot);
   });
 
@@ -422,6 +446,26 @@ function getAdminSummary_() {
     byDay: byDay,
     uniqueUsers: Object.keys(users).length
   };
+}
+
+function cancelBooking_(bookingId) {
+  if (typeof bookingId !== 'string' || !bookingId.trim()) {
+    throw httpError_('預約編號不正確。');
+  }
+  const sheet = ensureSheet_();
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) throw httpError_('系統忙碌中，請稍後再試。');
+  try {
+    const finder = sheet.getRange(2, 1, Math.max(sheet.getLastRow() - 1, 1), 1)
+      .createTextFinder(bookingId)
+      .matchEntireCell(true)
+      .findNext();
+    if (!finder) throw httpError_('找不到指定預約，可能已被刪除。');
+    sheet.deleteRow(finder.getRow());
+    return 1;
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function assertAdmin_(key) {
