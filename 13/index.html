@@ -277,6 +277,13 @@
     }
     .stat strong { display: block; margin-top: 6px; font-size: 1.8rem; }
     .chart-card { border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+    .booking-detail-row td { padding-top: 0; background: #f8fafc; }
+    .booking-details {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 22px;
+    }
+    .booking-details strong { color: var(--muted); font-weight: 700; }
     .bar-row { display: grid; align-items: center; gap: 10px; margin: 10px 0; grid-template-columns: 58px 1fr 26px; }
     .bar-track { overflow: hidden; height: 13px; border-radius: 999px; background: #e9edf3; }
     .bar-fill { width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--primary), #39a0ae); }
@@ -409,7 +416,7 @@
         <h3>預約明細</h3>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>登入時間</th><th>日期</th><th>時段</th><th>學校</th><th>科系</th><th>聯絡人</th><th>LINE ID / 可加 LINE 手機</th><th>Email</th><th>通知</th><th>操作</th></tr></thead>
+            <thead><tr><th>日期</th><th>時段</th><th>聯絡人</th><th>LINE ID / 可加 LINE 手機</th><th>操作</th></tr></thead>
             <tbody id="bookingRows"></tbody>
           </table>
         </div>
@@ -738,22 +745,17 @@
       rows.innerHTML = '';
       data.bookings.forEach((booking) => {
         const slot = SLOT_DEFINITIONS.find((item) => item.id === booking.slot);
-        const row = document.createElement('tr');
+        const summaryRow = document.createElement('tr');
         [
-          booking.loginAt || '—',
           booking.date,
           slot ? slot.name + '時段' : booking.slot,
-          booking.school,
-          booking.department,
           booking.name,
-          booking.phone,
-          booking.email,
-          booking.emailStatus
+          booking.phone
         ]
           .forEach((value) => {
             const cell = document.createElement('td');
             cell.textContent = value;
-            row.appendChild(cell);
+            summaryRow.appendChild(cell);
           });
         const actionCell = document.createElement('td');
         const deleteButton = document.createElement('button');
@@ -771,13 +773,34 @@
           }
         });
         actionCell.appendChild(deleteButton);
-        row.appendChild(actionCell);
-        rows.appendChild(row);
+        summaryRow.appendChild(actionCell);
+
+        const detailRow = document.createElement('tr');
+        detailRow.className = 'booking-detail-row';
+        const detailCell = document.createElement('td');
+        detailCell.colSpan = 5;
+        const details = document.createElement('div');
+        details.className = 'booking-details';
+        [
+          ['學校', booking.school],
+          ['科系', booking.department],
+          ['Email', booking.email],
+          ['通知', booking.emailStatus]
+        ].forEach(([label, value]) => {
+          const item = document.createElement('span');
+          const title = document.createElement('strong');
+          title.textContent = `${label}：`;
+          item.append(title, document.createTextNode(value));
+          details.appendChild(item);
+        });
+        detailCell.appendChild(details);
+        detailRow.appendChild(detailCell);
+        rows.append(summaryRow, detailRow);
       });
       if (!data.bookings.length) {
         const row = document.createElement('tr');
         const cell = document.createElement('td');
-        cell.colSpan = 10;
+        cell.colSpan = 5;
         cell.textContent = '目前沒有預約資料。';
         row.appendChild(cell);
         rows.appendChild(row);
