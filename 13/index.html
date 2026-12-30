@@ -288,6 +288,10 @@
       gap: 8px 28px;
     }
     .booking-details strong { color: var(--muted); font-weight: 700; }
+    .booking-detail-actions {
+      margin-left: auto;
+      padding-left: 18px;
+    }
     .bar-row { display: grid; align-items: center; gap: 10px; margin: 10px 0; grid-template-columns: 58px 1fr 26px; }
     .bar-track { overflow: hidden; height: 13px; border-radius: 999px; background: #e9edf3; }
     .bar-fill { width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--primary), #39a0ae); }
@@ -420,7 +424,7 @@
         <h3>預約明細</h3>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>日期</th><th>時段</th><th>聯絡人</th><th>LINE ID / 可加 LINE 手機</th><th>通知</th><th>操作</th></tr></thead>
+            <thead><tr><th>日期</th><th>時段</th><th>聯絡人</th><th>LINE ID / 可加 LINE 手機</th><th>通知</th></tr></thead>
             <tbody id="bookingRows"></tbody>
           </table>
         </div>
@@ -762,7 +766,6 @@
             cell.textContent = value;
             summaryRow.appendChild(cell);
           });
-        const actionCell = document.createElement('td');
         const deleteButton = document.createElement('button');
         deleteButton.type = 'button';
         deleteButton.className = 'text-button';
@@ -773,17 +776,16 @@
             await postJson({ action: 'cancelBooking', key: state.adminKey, id: booking.id });
             const refreshed = await postJson({ action: 'admin', key: state.adminKey });
             renderAdmin(refreshed);
+            alert('預約已刪除。');
           } catch (error) {
             alert(error.message);
           }
         });
-        actionCell.appendChild(deleteButton);
-        summaryRow.appendChild(actionCell);
 
         const detailRow = document.createElement('tr');
         detailRow.className = 'booking-detail-row';
         const detailCell = document.createElement('td');
-        detailCell.colSpan = 6;
+        detailCell.colSpan = 5;
         const details = document.createElement('div');
         details.className = 'booking-details';
         [
@@ -798,18 +800,24 @@
           details.appendChild(item);
         });
         detailCell.appendChild(details);
+        const detailActions = document.createElement('span');
+        detailActions.className = 'booking-detail-actions';
+        detailActions.appendChild(deleteButton);
+        details.appendChild(detailActions);
         detailRow.appendChild(detailCell);
         rows.append(summaryRow, detailRow);
       });
       if (!data.bookings.length) {
         const row = document.createElement('tr');
         const cell = document.createElement('td');
-        cell.colSpan = 6;
+        cell.colSpan = 5;
         cell.textContent = '目前沒有預約資料。';
         row.appendChild(cell);
         rows.appendChild(row);
       }
       elements.adminView.classList.remove('hidden');
+      elements.loginView.classList.add('hidden');
+      elements.bookingView.classList.add('hidden');
       elements.adminView.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
@@ -878,7 +886,11 @@
       elements.adminDialog.showModal();
     });
     document.getElementById('cancelAdmin').addEventListener('click', () => elements.adminDialog.close());
-    document.getElementById('closeAdminButton').addEventListener('click', () => elements.adminView.classList.add('hidden'));
+    document.getElementById('closeAdminButton').addEventListener('click', () => {
+      elements.adminView.classList.add('hidden');
+      elements.loginView.classList.toggle('hidden', Boolean(state.user));
+      elements.bookingView.classList.toggle('hidden', !state.user);
+    });
     document.getElementById('cancelAllBookingsButton').addEventListener('click', async () => {
       const confirmed = confirm('確定要取消目前全部預約嗎？此操作會刪除所有預約資料，無法復原。');
       if (!confirmed) return;
