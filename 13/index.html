@@ -397,7 +397,10 @@
           <h2>管理總覽</h2>
           <p class="muted">所有有效預約與時段統計</p>
         </div>
-        <button class="text-button" id="closeAdminButton" type="button">關閉</button>
+        <div class="user-actions">
+          <button class="text-button" id="cancelAllBookingsButton" type="button">取消全部預約</button>
+          <button class="text-button" id="closeAdminButton" type="button">關閉</button>
+        </div>
       </div>
       <div class="admin-grid">
         <div class="stat">總預約數<strong id="totalBookings">0</strong></div>
@@ -446,16 +449,17 @@
     const GAS_EXEC_URL = 'https://script.google.com/macros/s/AKfycbx4ZF2mWfJk5Ouq9JLFdQOMOGGoG-oNE31AWQxNMOrOVHamNqBRiImrOPrOGVeZ6p5ulQ/exec';
     const PAGE_VERIFICATION_TOKEN = new URLSearchParams(window.location.search).get('verify') || '';
     const SLOT_DEFINITIONS = [
-      '09:00', '10:00', '11:00', '12:00', '13:00', '14:00',
-      '15:00', '16:00', '17:00', '18:00', '19:00', '20:00'
-    ].map((id) => ({
-      id,
-      name: `${id}–${String(Number(id.split(':')[0]) + 1).padStart(2, '0')}:00`
-    }));
+      { id: '09:30', name: '09:30–10:30' },
+      { id: '10:40', name: '10:40–11:40' },
+      { id: '13:30', name: '13:30–14:30' },
+      { id: '14:40', name: '14:40–15:40' }
+    ];
+    const AVAILABLE_DAYS = [0, 2, 3];
     const DAY_NAMES = ['週一', '週二', '週三', '週四', '週五', '週六', '週日'];
 
     const state = {
       user: readUser(),
+      adminKey: '',
       weekStart: startOfWeek(new Date()),
       booked: {},
       loading: false,
@@ -569,7 +573,7 @@
       let selectedDay = null;
       let selectedDayIndex = -1;
 
-      for (let index = 0; index < 7; index += 1) {
+      AVAILABLE_DAYS.forEach((index) => {
         const date = addDays(state.weekStart, index);
         const key = dateKey(date);
         const expired = key < today;
@@ -605,7 +609,7 @@
           renderCalendar();
         });
         dateList.appendChild(dateButton);
-      }
+      });
 
       elements.calendarGrid.appendChild(dateList);
       const selectedDayPanel = document.createElement('section');
@@ -625,7 +629,10 @@
         const slotGrid = document.createElement('div');
         slotGrid.className = 'slot-grid';
 
-        SLOT_DEFINITIONS.forEach((slot) => {
+        const availableSlots = selectedDayIndex === 0 || selectedDayIndex === 2
+          ? SLOT_DEFINITIONS.slice(0, 2)
+          : SLOT_DEFINITIONS.slice(2);
+        availableSlots.forEach((slot) => {
           const booked = Boolean(state.booked[`${selectedDateKey}|${slot.id}`]);
           const selected = state.selectedSlot === slot.id;
           const slotButton = document.createElement('button');
@@ -860,12 +867,25 @@
     });
     document.getElementById('cancelAdmin').addEventListener('click', () => elements.adminDialog.close());
     document.getElementById('closeAdminButton').addEventListener('click', () => elements.adminView.classList.add('hidden'));
+    document.getElementById('cancelAllBookingsButton').addEventListener('click', async () => {
+      const confirmed = confirm('確定要取消目前全部預約嗎？此操作會刪除所有預約資料，無法復原。');
+      if (!confirmed) return;
+      try {
+        const result = await postJson({ action: 'cancelAllBookings', key: state.adminKey });
+        const refreshed = await postJson({ action: 'admin', key: state.adminKey });
+        renderAdmin(refreshed);
+        alert(`已取消 ${result.cancelled} 筆預約。`);
+      } catch (error) {
+        alert(error.message);
+      }
+    });
     document.getElementById('adminForm').addEventListener('submit', async (event) => {
       event.preventDefault();
       const password = document.getElementById('adminPassword').value;
       const errorElement = document.getElementById('adminError');
       try {
         const data = await postJson({ action: 'admin', key: password });
+        state.adminKey = password;
         elements.adminDialog.close();
         document.getElementById('adminPassword').value = '';
         renderAdmin(data);

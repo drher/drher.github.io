@@ -6,10 +6,9 @@ const SHEET_NAME = '預約總表';
 const VERIFICATION_TTL_SECONDS = 900;
 const VERIFICATION_COOLDOWN_SECONDS = 60;
 const VERIFICATION_REQUESTS_PER_MINUTE = 10;
-const VALID_SLOTS = [
-  '09:00', '10:00', '11:00', '12:00', '13:00', '14:00',
-  '15:00', '16:00', '17:00', '18:00', '19:00', '20:00'
-];
+const MORNING_SLOTS = ['09:30', '10:40'];
+const AFTERNOON_SLOTS = ['13:30', '14:40'];
+const VALID_SLOTS = [...MORNING_SLOTS, ...AFTERNOON_SLOTS];
 
 function doGet(e) {
   const action = e && e.parameter && e.parameter.action;
@@ -50,6 +49,10 @@ function doPost(e) {
     if (payload.action === 'admin') {
       assertAdmin_(payload.key);
       return jsonOutput_({ ok: true, ...getAdminSummary_() });
+    }
+    if (payload.action === 'cancelAllBookings') {
+      assertAdmin_(payload.key);
+      return jsonOutput_({ ok: true, cancelled: clearAllBookings_() });
     }
     if (payload.action === 'requestVerification') {
       requestVerification_(validateUser_(payload));
@@ -179,6 +182,26 @@ function setupReservationSystem() {
   return spreadsheet.getUrl();
 }
 
+function clearAllBookings() {
+  return `已清除 ${clearAllBookings_()} 筆預約。`;
+}
+
+function clearAllBookings_() {
+  const sheet = ensureSheet_();
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) throw new Error('系統忙碌中，請稍後再執行清除。');
+  let count = 0;
+  try {
+    count = Math.max(sheet.getLastRow() - 1, 0);
+    if (count > 0) {
+      sheet.deleteRows(2, count);
+    }
+  } finally {
+    lock.releaseLock();
+  }
+  return count;
+}
+
 function ensureSheet_() {
   const spreadsheetId = PropertiesService.getScriptProperties().getProperty(SPREADSHEET_PROPERTY);
   if (!spreadsheetId) {
@@ -226,7 +249,9 @@ function validateBooking_(payload) {
   const date = String(payload.date || '').trim();
   const slot = String(payload.slot || '').trim();
   if (!isDateKey_(date)) throw httpError_('預約日期格式不正確。');
-  if (!VALID_SLOTS.includes(slot)) throw httpError_('預約時段不正確。');
+  if (!availableSlotsForDate_(date).includes(slot)) {
+    throw httpError_('此星期預約時段不開放。');
+  }
 
   const today = Utilities.formatDate(new Date(), TIME_ZONE, 'yyyy-MM-dd');
   if (date < today) throw httpError_('不能預約過去的日期。');
@@ -245,7 +270,7 @@ function getAvailability_(weekStart) {
   values.forEach((row) => {
     const date = asSheetDateKey_(row[4], timeZone);
     const slot = asSlot_(row[5], timeZone);
-    if (date >= weekStart && date <= weekEnd && VALID_SLOTS.includes(slot)) {
+    if (date >= weekStart && date <= weekEnd && availableSlotsForDate_(date).includes(slot)) {
       booked[`${date}|${slot}`] = true;
     }
   });
@@ -290,8 +315,15 @@ function createBooking_(booking) {
   return record;
 }
 
+function availableSlotsForDate_(date) {
+  const day = parseDateKey_(date).getDay();
+  if (day === 1 || day === 3) return MORNING_SLOTS;
+  if (day === 4) return AFTERNOON_SLOTS;
+  return [];
+}
+
 function sendNotifications_(record) {
-  const slotLabel = `${record.slot}–${addOneHour_(record.slot)}`;
+  const slotLabel = slotLabel_(record.slot);
   let adminSent = false;
   let userSent = false;
 
@@ -449,9 +481,14 @@ function addDateKey_(value, days) {
   return asDateKey_(date);
 }
 
-function addOneHour_(time) {
-  const hour = Number(String(time).split(':')[0]) + 1;
-  return `${String(hour).padStart(2, '0')}:00`;
+function slotLabel_(time) {
+  const endTimes = {
+    '09:30': '10:30',
+    '10:40': '11:40',
+    '13:30': '14:30',
+    '14:40': '15:40'
+  };
+  return `${time}–${endTimes[time] || time}`;
 }
 
 function httpError_(message) {
