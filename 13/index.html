@@ -133,6 +133,7 @@
     .button:hover:not(:disabled) { transform: translateY(-1px); background: var(--primary-dark); }
     .button.secondary { border: 1px solid var(--line); color: var(--ink); background: #fff; }
     .button.full { width: 100%; }
+    .verification-button { line-height: 1.55; }
     .text-button { border: 0; padding: 6px; color: var(--primary); background: transparent; }
 
     .user-bar {
@@ -357,7 +358,7 @@
           <label for="emailInput">Email</label>
           <input id="emailInput" name="email" type="email" maxlength="254" autocomplete="email" placeholder="請輸入 Email" required>
         </div>
-        <button class="button full" type="submit">接收 Email 驗證信</button>
+        <button class="button full verification-button" type="submit">接收 Email 驗證<br>並在其中點選連結進入預約頁面</button>
         <div class="notice" id="loginNotice" role="status" aria-live="polite"></div>
       </form>
     </section>
@@ -827,7 +828,10 @@
       button.disabled = true;
       try {
         await postJson({ action: 'requestVerification', school, department, name, phone, email });
-        showLoginNotice('驗證信已寄出，請至 Email 點選專屬連結。連結有效 15 分鐘，可完成一筆預約。', 'success');
+        showLoginNotice(
+          `驗證信已寄至 ${email}，請點選信中的連結進入預約頁面。若未收到，請檢查垃圾郵件匣；連結有效 15 分鐘。`,
+          'success'
+        );
       } catch (error) {
         showLoginNotice(error.message, 'error');
       } finally {

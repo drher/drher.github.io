@@ -87,6 +87,9 @@ function requestVerification_(user) {
   if (!secret || secret.length < 43) {
     throw httpError_('Email 驗證尚未設定，請聯絡管理者。');
   }
+  if (MailApp.getRemainingDailyQuota() < 1) {
+    throw httpError_('今日 Email 寄送額度已用完，請明日再試或聯絡管理者。');
+  }
   const nonce = `${Utilities.getUuid()}:${Utilities.getUuid()}`;
   const token = Utilities.base64EncodeWebSafe(
     Utilities.computeHmacSha256Signature(nonce, secret)
@@ -97,6 +100,11 @@ function requestVerification_(user) {
   ).replace(/=+$/, '');
   const cooldownKey = `verification-cooldown:${emailKey}`;
   const rateKey = `verification-rate:${Math.floor(Date.now() / 60000)}`;
+  const verificationKey = `verification:${token}`;
+  const url = ScriptApp.getService().getUrl();
+  if (!url) {
+    throw httpError_('驗證系統尚未部署，請聯絡管理者。');
+  }
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(15000)) throw httpError_('系統忙碌中，請稍後再試。');
   try {
@@ -105,30 +113,35 @@ function requestVerification_(user) {
     if (requestCount >= VERIFICATION_REQUESTS_PER_MINUTE) throw httpError_('驗證請求過多，請稍後再試。');
     cache.put(rateKey, String(requestCount + 1), 120);
     cache.put(cooldownKey, '1', VERIFICATION_COOLDOWN_SECONDS);
-    cache.put(`verification:${token}`, JSON.stringify(user), VERIFICATION_TTL_SECONDS);
+    cache.put(verificationKey, JSON.stringify(user), VERIFICATION_TTL_SECONDS);
   } finally {
     lock.releaseLock();
   }
 
-  const url = ScriptApp.getService().getUrl();
-  if (!url) {
-    cache.remove(`verification:${token}`);
-    throw httpError_('驗證系統尚未部署，請聯絡管理者。');
-  }
+  const verificationUrl = `${url}?verify=${token}`;
   try {
     MailApp.sendEmail({
       to: user.email,
       subject: '【Email 驗證】升學輔導預約系統',
       body:
         `您好，請點選以下專屬連結驗證 Email 並進入預約系統：\n\n` +
-        `${url}?verify=${token}\n\n` +
+        `${verificationUrl}\n\n` +
         `連結自寄出起 15 分鐘內有效，可完成一筆預約。請勿轉傳此連結。\n` +
-        `若您未申請預約，請忽略此信。`
+        `若信件位於垃圾郵件匣，請將寄件者標示為非垃圾郵件。\n` +
+        `若您未申請預約，請忽略此信。`,
+      htmlBody:
+        `<p>您好，請點選以下按鈕驗證 Email 並進入預約頁面：</p>` +
+        `<p><a href="${verificationUrl}" style="display:inline-block;padding:12px 18px;background:#3867d6;color:#fff;text-decoration:none;border-radius:8px;font-weight:bold;">驗證 Email 並進入預約頁面</a></p>` +
+        `<p>若無法點選按鈕，請複製以下連結至瀏覽器：<br><a href="${verificationUrl}">${verificationUrl}</a></p>` +
+        `<p>連結自寄出起 15 分鐘內有效，可完成一筆預約。請勿轉傳此連結。</p>` +
+        `<p>若信件位於垃圾郵件匣，請將寄件者標示為非垃圾郵件。若您未申請預約，請忽略此信。</p>`,
+      name: '成大南工升學輔導預約系統'
     });
   } catch (error) {
-    cache.remove(`verification:${token}`);
+    cache.remove(verificationKey);
+    cache.remove(cooldownKey);
     console.error(`寄送驗證信失敗: ${error.message}`);
-    throw httpError_('驗證信寄送失敗，請稍後再試。');
+    throw httpError_('驗證信寄送失敗，請確認 Email 正確後稍後再試；若仍無法接收，請聯絡管理者。');
   }
 }
 
