@@ -829,7 +829,7 @@
       try {
         await postJson({ action: 'requestVerification', school, department, name, phone, email });
         showLoginNotice(
-          `驗證信已寄至 ${email}，請點選信中的連結進入預約頁面。若未收到，請檢查垃圾郵件匣；連結有效 15 分鐘。`,
+          `Email 驗證已寄至 ${email}，不需管理者核准。請點選信中的連結進入預約頁面；若未收到，請檢查垃圾郵件匣。連結有效 15 分鐘。`,
           'success'
         );
       } catch (error) {

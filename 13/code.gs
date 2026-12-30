@@ -83,16 +83,12 @@ function doPost(e) {
 }
 
 function requestVerification_(user) {
-  const secret = PropertiesService.getScriptProperties().getProperty('VERIFICATION_SECRET');
-  if (!secret || secret.length < 43) {
-    throw httpError_('Email 驗證尚未設定，請聯絡管理者。');
-  }
   if (MailApp.getRemainingDailyQuota() < 1) {
     throw httpError_('今日 Email 寄送額度已用完，請明日再試或聯絡管理者。');
   }
   const nonce = `${Utilities.getUuid()}:${Utilities.getUuid()}`;
   const token = Utilities.base64EncodeWebSafe(
-    Utilities.computeHmacSha256Signature(nonce, secret)
+    Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, nonce)
   ).replace(/=+$/, '');
   const cache = CacheService.getScriptCache();
   const emailKey = Utilities.base64EncodeWebSafe(
