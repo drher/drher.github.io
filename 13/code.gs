@@ -133,7 +133,7 @@ function requestVerification_(user) {
   try {
     MailApp.sendEmail({
       to: user.email,
-      subject: '【Email 驗證】升學輔導預約系統',
+      subject: '成大南工資訊科升學輔導預約系統',
       replyTo: NOTIFICATION_EMAIL,
       body:
         `您好，請點選以下專屬連結驗證 Email 並進入預約系統：\n\n` +
@@ -147,7 +147,7 @@ function requestVerification_(user) {
         `<p>若無法點選按鈕，請複製以下連結至瀏覽器：<br><a href="${verificationUrl}">${verificationUrl}</a></p>` +
         `<p>連結自寄出起 15 分鐘內有效，可完成一筆預約。請勿轉傳此連結。</p>` +
         `<p>若信件位於垃圾郵件匣，請將寄件者標示為非垃圾郵件。若您未申請預約，請忽略此信。</p>`,
-      name: '成大南工升學輔導預約系統'
+      name: '成大南工資訊科'
     });
   } catch (error) {
     cache.remove(verificationKey);
@@ -358,7 +358,7 @@ function sendNotifications_(record) {
   try {
     MailApp.sendEmail({
       to: record.email,
-      subject: `【預約成功】${record.date} ${slotLabel}`,
+      subject: '成大南工資訊科升學輔導預約系統',
       body:
         `您好，您的升學輔導預約已完成。\n\n` +
         `學校：${record.school}\n` +
@@ -368,7 +368,8 @@ function sendNotifications_(record) {
         `日期：${record.date}\n` +
         `時段：${slotLabel}\n` +
         `預約編號：${record.id}\n\n` +
-        `如需更改或取消預約，請聯絡管理者。`
+        `如需更改或取消預約，請聯絡管理者。`,
+      name: '成大南工資訊科'
     });
     userSent = true;
   } catch (error) {
