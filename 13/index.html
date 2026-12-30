@@ -888,8 +888,8 @@
     document.getElementById('cancelAdmin').addEventListener('click', () => elements.adminDialog.close());
     document.getElementById('closeAdminButton').addEventListener('click', () => {
       elements.adminView.classList.add('hidden');
-      elements.loginView.classList.toggle('hidden', Boolean(state.user));
-      elements.bookingView.classList.toggle('hidden', !state.user);
+      elements.loginView.classList.toggle('hidden', Boolean(state.user?.token));
+      elements.bookingView.classList.toggle('hidden', !state.user?.token);
     });
     document.getElementById('cancelAllBookingsButton').addEventListener('click', async () => {
       const confirmed = confirm('確定要取消目前全部預約嗎？此操作會刪除所有預約資料，無法復原。');
