@@ -596,7 +596,8 @@
         weekday.textContent = DAY_NAMES[index];
         const dateValue = document.createElement('span');
         dateValue.className = 'date-value';
-        dateValue.textContent = `${date.getMonth() + 1}/${date.getDate()}`;
+        const period = index === 3 ? '下午' : '上午';
+        dateValue.textContent = `${date.getMonth() + 1}/${date.getDate()}（${period}）`;
         dateLabel.append(weekday, dateValue);
 
         const dateStatus = document.createElement('span');
@@ -624,8 +625,9 @@
         const expired = selectedDateKey < today;
         const heading = document.createElement('h3');
         heading.className = 'selected-day-heading';
+        const period = selectedDayIndex === 3 ? '下午' : '上午';
         heading.textContent =
-          `${DAY_NAMES[selectedDayIndex]} ${selectedDay.getMonth() + 1}/${selectedDay.getDate()} 時段`;
+          `${DAY_NAMES[selectedDayIndex]} ${selectedDay.getMonth() + 1}/${selectedDay.getDate()}（${period}）時段`;
         const slotGrid = document.createElement('div');
         slotGrid.className = 'slot-grid';
 
