@@ -14,11 +14,7 @@ function doGet(e) {
   const action = e && e.parameter && e.parameter.action;
   try {
     if (!action) {
-      const template = HtmlService.createTemplateFromFile('index');
-      template.GAS_EXEC_URL = ScriptApp.getService().getUrl();
-      template.VERIFICATION_TOKEN = /^[A-Za-z0-9_-]{43}$/.test(e && e.parameter && e.parameter.verify || '')
-        ? e.parameter.verify : '';
-      return template.evaluate()
+      return HtmlService.createHtmlOutputFromFile('index')
         .setTitle('成大南工升學輔導預約系統')
         .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
     }

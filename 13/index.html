@@ -444,8 +444,7 @@
     // GitHub Pages 使用時，將此值改成 GAS Web App 的 /exec 網址。
     // 由 GAS 直接開啟本頁時，不需要修改。
     const GAS_EXEC_URL = 'https://script.google.com/macros/s/AKfycbx4ZF2mWfJk5Ouq9JLFdQOMOGGoG-oNE31AWQxNMOrOVHamNqBRiImrOPrOGVeZ6p5ulQ/exec';
-    const DEPLOYED_GAS_EXEC_URL = '<?= GAS_EXEC_URL ?>';
-    const DEPLOYED_VERIFICATION_TOKEN = '<?= VERIFICATION_TOKEN ?>';
+    const PAGE_VERIFICATION_TOKEN = new URLSearchParams(window.location.search).get('verify') || '';
     const SLOT_DEFINITIONS = [
       '09:00', '10:00', '11:00', '12:00', '13:00', '14:00',
       '15:00', '16:00', '17:00', '18:00', '19:00', '20:00'
@@ -516,8 +515,8 @@
     }
 
     function endpoint(action) {
-      const deployedUrl = DEPLOYED_GAS_EXEC_URL.startsWith('https://') ? DEPLOYED_GAS_EXEC_URL : '';
-      const base = deployedUrl || GAS_EXEC_URL || window.location.href.split('?')[0];
+      const pageUrl = window.location.href.split('?')[0];
+      const base = pageUrl.startsWith('https://script.google.com/') ? pageUrl : GAS_EXEC_URL;
       if (!base || base.startsWith('file:') || !base.startsWith('https://script.google.com/')) {
         throw new Error('請先將 GAS_EXEC_URL 設定為已部署的 Web App 網址。');
       }
@@ -876,8 +875,8 @@
       }
     });
 
-    if (/^[A-Za-z0-9_-]{43}$/.test(DEPLOYED_VERIFICATION_TOKEN)) {
-      enterWithToken(DEPLOYED_VERIFICATION_TOKEN);
+    if (/^[A-Za-z0-9_-]{43}$/.test(PAGE_VERIFICATION_TOKEN)) {
+      enterWithToken(PAGE_VERIFICATION_TOKEN);
     } else if (state.user) {
       enterWithToken(state.user.token);
     }
