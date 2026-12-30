@@ -123,6 +123,7 @@ function requestVerification_(user) {
     MailApp.sendEmail({
       to: user.email,
       subject: '【Email 驗證】升學輔導預約系統',
+      replyTo: NOTIFICATION_EMAIL,
       body:
         `您好，請點選以下專屬連結驗證 Email 並進入預約系統：\n\n` +
         `${verificationUrl}\n\n` +
