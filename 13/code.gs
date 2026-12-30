@@ -1,5 +1,6 @@
 const TIME_ZONE = 'Asia/Taipei';
 const NOTIFICATION_EMAIL = 'drhermail@gmail.com';
+const PUBLIC_PAGE_URL = 'https://drher.github.io/13/';
 const SPREADSHEET_PROPERTY = 'RESERVATION_SPREADSHEET_ID';
 const SHEET_NAME = '預約總表';
 const VERIFICATION_TTL_SECONDS = 900;
@@ -14,6 +15,17 @@ function doGet(e) {
   const action = e && e.parameter && e.parameter.action;
   try {
     if (!action) {
+      const token = String(e && e.parameter && e.parameter.verify || '');
+      if (/^[A-Za-z0-9_-]{43}$/.test(token)) {
+        const destination = `${PUBLIC_PAGE_URL}?verify=${encodeURIComponent(token)}`;
+        return HtmlService.createHtmlOutput(
+          `<!doctype html><html lang="zh-Hant"><meta charset="utf-8">` +
+          `<meta name="viewport" content="width=device-width,initial-scale=1">` +
+          `<title>進入預約系統</title>` +
+          `<p>若未自動開啟，請<a href="${destination}" target="_top">點此前往預約系統</a>。</p>` +
+          `<script>window.open(${JSON.stringify(destination)}, '_top');</script></html>`
+        ).setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
+      }
       return HtmlService.createHtmlOutputFromFile('index')
         .setTitle('成大南工升學輔導預約系統')
         .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
@@ -110,7 +122,7 @@ function requestVerification_(user) {
     lock.releaseLock();
   }
 
-  const verificationUrl = `${url}?verify=${token}`;
+  const verificationUrl = `${PUBLIC_PAGE_URL}?verify=${token}`;
   try {
     MailApp.sendEmail({
       to: user.email,

@@ -28,7 +28,7 @@ const GAS_EXEC_URL = 'https://script.google.com/macros/s/.../exec';
 
 不要將 `GAS_EXEC_URL` 留空後從 GitHub Pages 使用，否則請求會送到 GitHub Pages 網址而非 GAS。
 
-更新 Apps Script 後，需要將 `code.gs` 與 `index.html` 都更新至 GAS 專案，並更新 Web App 部署至新版本；驗證信中的連結會開啟該 GAS 部署的頁面。
+更新 Apps Script 後，需要將 `code.gs` 與 `index.html` 都更新至 GAS 專案，並更新 Web App 部署至新版本。驗證信中的連結會開啟 GitHub Pages 的預約頁面，再由前端呼叫 GAS Web App API；若仍使用舊版 GAS 驗證連結，系統也會引導至 GitHub Pages。
 
 ## 管理總覽
 
